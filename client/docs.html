@@ -10,10 +10,10 @@ article table{margin-top:16px}
 .faq{border-top:1px solid var(--line);padding:18px 0}.faq b{display:block;font-size:17px}
 @media(max-width:900px){.doc{grid-template-columns:1fr}.toc{display:none}}
 </style></head><body>
-<main class="wrap doc"><nav class="toc"><span class="kick">Docs</span><a href="#what">What is SHOR</a><a href="#why">Why quantum resistance</a><a href="#crypto">Cryptography</a><a href="#layer">Layer 3 and settlement</a><a href="#consensus">Consensus</a><a href="#tx">Transactions</a><a href="#wallet">Wallet</a><a href="#api">Node API</a><a href="#token">$SHOR</a><a href="#faq">FAQ</a></nav>
+<main class="wrap doc"><nav class="toc"><span class="kick">Docs</span><a href="#what">What is SHOR</a><a href="#why">Why quantum resistance</a><a href="#crypto">Cryptography</a><a href="#hybrid">Hybrid blocks</a><a href="#layer">Layer 3 and settlement</a><a href="#consensus">Consensus</a><a href="#tx">Transactions</a><a href="#wallet">Wallet</a><a href="#api">Node API</a><a href="#token">$SHOR</a><a href="#faq">FAQ</a></nav>
 <article>
 <h2 id="what">What is SHOR</h2>
-<p>SHOR Chain is a layer 3 that settles to Elysium, Hyperliquid's layer 2, and it is a chain where <b>no elliptic-curve cryptography is used to sign anything</b>. Blocks, validator attestations and user transactions are all signed with ML-DSA, the lattice-based digital signature standard NIST published as FIPS 204 in August 2024. Hashing is SHA3-256.</p>
+<p>SHOR Chain is a layer 3 that settles to Elysium, Hyperliquid's layer 2, and it is a chain where <b>no elliptic-curve cryptography is used to sign anything</b>. Blocks, validator attestations and user transactions are all signed with ML-DSA, the lattice-based digital signature standard NIST published as FIPS 204 in August 2024. Hashing is SHA3-256. Every block also carries a second signature made with SLH-DSA (NIST FIPS 205), which relies on hash functions alone, so a block is protected by two unrelated kinds of mathematics.</p>
 <p>The network (<b>shor-l3-1</b>) is live: blocks every 4 seconds, a public explorer, a browser wallet and a faucet. Its record is committed to the ShorSettlement contract on Elysium (chain 99901).</p>
 <h2 id="why">Why quantum resistance</h2>
 <p>Bitcoin and Ethereum sign with ECDSA/Schnorr over secp256k1; Solana and NEAR use Ed25519. All of them rest on the elliptic-curve discrete-log problem, which Shor's algorithm solves efficiently on a large fault-tolerant quantum computer. Once a public key is visible on-chain, such a machine could derive the private key.</p>
@@ -22,8 +22,12 @@ article table{margin-top:16px}
 <table><thead><tr><th>Use</th><th>Scheme</th><th>Public key</th><th>Signature</th><th>NIST level</th></tr></thead><tbody>
 <tr><td>User transactions</td><td>ML-DSA-44</td><td>1,312 B</td><td>2,420 B</td><td>2</td></tr>
 <tr><td>Blocks &amp; attestations</td><td>ML-DSA-65</td><td>1,952 B</td><td>3,309 B</td><td>3</td></tr>
+<tr><td>Blocks, second signature</td><td>SLH-DSA-SHA2-128s</td><td>32 B</td><td>7,856 B</td><td>1</td></tr>
 <tr><td>Hashes, addresses, tx root</td><td>SHA3-256</td><td>—</td><td>—</td><td>—</td></tr></tbody></table>
 <p>ML-DSA's security rests on the Module-LWE and Module-SIS lattice problems, for which no efficient quantum algorithm is known. Node signatures use the platform's native FIPS 204 implementation; browser wallets use the audited open-source <b>@noble/post-quantum</b> library. Both produce standard-encoded keys and signatures, so a wallet signature is verified natively by the node.</p>
+<h2 id="hybrid">Hybrid blocks</h2>
+<p>ML-DSA is a structured-lattice scheme. SLH-DSA is built only from a hash function, the most conservative assumption in cryptography. Each genesis validator holds one key of each kind, and both sign the same block hash. A block is accepted only when the lattice signatures and the hash-based signature all verify, so a future weakness in either family alone cannot forge a block.</p>
+<p>This is the hybrid setup recommended for post-quantum systems: do not rest everything on one assumption. The hash-based signature is 7,856 bytes and takes about half a second to make, which is why it is used once per block and not on every transaction. Transactions and community attestations are signed with ML-DSA. Open any block in the <a href="/explorer" style="color:var(--or)">explorer</a> and press "Verify both families in this browser" to check the two signatures yourself.</p>
 <h2 id="layer">Layer 3 and settlement</h2>
 <p>SHOR Chain produces its own blocks and keeps its record on Elysium. Blocks are grouped into batches. When a batch is full the node seals it, which fixes two values:</p>
 <table><thead><tr><th>Value</th><th>What it commits to</th></tr></thead><tbody>
@@ -36,8 +40,9 @@ article table{margin-top:16px}
 <p>Four genesis validators (Kyber, Dilithium, Falcon, Sphincs) each hold an ML-DSA-65 key, and the set is open: anyone can stake 500 tSHOR and run <b>shor-node.js</b> to join (see <a href="/validators">Validators</a>). Proposers rotate round-robin across every online validator each 4-second slot. The pending header is published at <b>/api/pending</b>; nodes recompute its SHA3-256 hash and sign it with ML-DSA-65 within 2.6 s. A community proposer that misses its slot is skipped and a genesis validator fills it.</p>
 <pre>header = { height, prev, time, txRoot, proposer, txCount }
 hash   = SHA3-256(canonical(header))
-block  = header + ML-DSA-65 proposer sig + attestations
-final  ⇔ proposer sig valid AND ≥ 2 of 3 attestations valid</pre>
+block  = header + ML-DSA-65 proposer sig + attestations + SLH-DSA sig
+final  ⇔ proposer sig valid AND ≥ 2 of 3 attestations valid
+        AND hash-based sig valid</pre>
 <p>Every signature is verified before the block is appended; a block that fails is dropped and its transactions return to the mempool. The proposer earns a 2 tSHOR block reward plus all fees; each included attestation earns 0.25 tSHOR.</p>
 <h2 id="tx">Transactions</h2>
 <pre>body = canonical({ amount, chain:"shor-l3-1", fee, from, nonce, to })
@@ -66,6 +71,7 @@ GET  /api/live               server-sent events, one per block</pre>
 <p>Launchpad fees are paid in the coin itself, so they are burned directly with no buyback step. The running total is shown on the launchpad page as "tSHOR burned".</p>
 <h2 id="faq">FAQ</h2>
 <div class="faq"><b>Is quantum resistance real or marketing?</b><p>Real. ML-DSA is a published NIST standard and every signature on this network is one. Open any block in the explorer to see the full ML-DSA-65 signatures and their byte sizes.</p></div>
+<div class="faq"><b>What if lattice cryptography is weakened one day?</b><p>Blocks do not depend on lattices alone. Every block carries a second signature made with SLH-DSA, which relies only on hash functions, and a block is final only when both verify. See <a href="#hybrid" style="color:var(--or)">Hybrid blocks</a>.</p></div>
 <div class="faq"><b>Why are signatures so much bigger?</b><p>Lattice signatures trade size for quantum security: 2,420 bytes versus 64 for Ed25519. SHOR is designed around that size from the start.</p></div>
 <div class="faq"><b>Does the server ever see my key?</b><p>No. Keys are generated and used in your browser. The node only receives your public key and signature.</p></div>
 <div class="faq"><b>Which network is this?</b><p>shor-l3-1, the SHOR layer 3. Gas is paid in tSHOR, the testnet form of $SHOR, which comes from the faucet. Batches settle to Elysium, chain 99901.</p></div>

@@ -3,6 +3,7 @@
 A quantum-resistant layer 3 that settles to Elysium, Hyperliquid's layer 2.
 
 - **Lattice signatures everywhere.** Blocks and validator votes are signed with ML-DSA-65, transactions with ML-DSA-44 (NIST FIPS 204). Hashing is SHA3-256. Wallet keys are generated in the browser.
+- **Hybrid blocks.** Every block also carries an SLH-DSA-SHA2-128s signature (NIST FIPS 205, hash-based) over the same block hash, and is accepted only when the lattice signatures and the hash-based signature all verify. A weakness in either family alone cannot forge a block. `node test/e2e-hybrid.cjs` checks it.
 - **Settled on Elysium.** Blocks are grouped into batches. Each batch commits a Merkle root of its block hashes and a Merkle root of all account state to the `ShorSettlement` contract on Elysium (chain 99901). The contract enforces order, forbids gaps and overlaps, and chains every batch to the one before. It holds no funds.
 - **Verifiable from a browser.** `/settlement` rebuilds a batch root locally and compares it with what the contract holds, reading Elysium's RPC directly.
 - **Apps on the chain.** Wallet, explorer, DEX, token launchpad, multisig vaults, an open validator set, public JSON-RPC and an SDK.

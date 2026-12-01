@@ -1,5 +1,6 @@
 // SHOR Chain: a quantum-resistant layer 3 that settles to Elysium, Hyperliquid's layer 2.
 // Every block, attestation and transaction is signed with ML-DSA (FIPS 204, lattice-based). Hashing is SHA3-256.
+// Blocks are hybrid: each one also carries an SLH-DSA signature (FIPS 205, hash-based) and is final only when both families verify.
 // Batches of blocks are committed to the ShorSettlement contract on Elysium (see settle.js). Node 24+.
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
@@ -42,6 +43,16 @@ let dirty = false, saving = false; const TMP = DATA + '.tmp', BAK = DATA + '.bak
 const swap = () => { try { if (fs.existsSync(DATA)) fs.renameSync(DATA, BAK); } catch {} fs.renameSync(TMP, DATA); };
 const save = () => { if (!dirty || saving) return; dirty = false; saving = true; fs.writeFile(TMP, JSON.stringify(S), (e) => { try { if (e) throw e; swap(); } catch (x) { dirty = true; console.error('save failed', x.message); } saving = false; }); };
 setInterval(save, 15000);
+// ---------- hybrid blocks: a second signature from a different family ----------
+// ML-DSA rests on structured lattices. SLH-DSA (FIPS 205) rests only on hash functions. Each genesis validator holds one key of each kind,
+// and a block is accepted only when its lattice signatures and its hash-based signature all verify, so a break of either family alone forges nothing.
+// A chain started before this existed gets its hash-based keys here, once.
+const HASH_ALG = 'SLH-DSA-SHA2-128s', HASH_SIG_BYTES = 7856, SLH_SPKI = Buffer.from('3030300b0609608648016503040314032100', 'hex');
+for (const v of S.validators) if (!v.pub2) { const k = crypto.generateKeyPairSync('slh-dsa-sha2-128s'); v.pub2 = k.publicKey.export({ format: 'der', type: 'spki' }).subarray(SLH_SPKI.length).toString('hex'); v.sk2 = k.privateKey.export({ format: 'pem', type: 'pkcs8' }); dirty = true; }
+const sk2Cache = new Map(); const sk2Of = (v) => sk2Cache.get(v.addr) || (sk2Cache.set(v.addr, crypto.createPrivateKey(v.sk2)), sk2Cache.get(v.addr));
+const verify2 = (msg, pub2Hex, sigHex) => { try { return crypto.verify(null, Buffer.from(msg), crypto.createPublicKey({ key: Buffer.concat([SLH_SPKI, Buffer.from(pub2Hex, 'hex')]), format: 'der', type: 'spki' }), Buffer.from(sigHex, 'hex')); } catch { return false; } };
+// signing runs on the thread pool: an SLH-DSA-128s signature takes about half a second and must not hold up requests
+const sign2 = (msg, v) => new Promise((res, rej) => crypto.sign(null, Buffer.from(msg), sk2Of(v), (e, sig) => e ? rej(e) : res(sig.toString('hex'))));
 // a deploy or restart sends SIGTERM: write the state once more, synchronously, before leaving
 let leaving = false; for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { if (leaving) return; leaving = true; try { fs.writeFileSync(TMP, JSON.stringify(S)); swap(); console.log('state saved on', sig, '· height', S.height); } catch (x) { console.error('final save failed', x.message); } process.exit(0); });
 // one bad request or a failed timer must never stop the chain: log it and keep producing blocks
@@ -94,8 +105,9 @@ function makeHeader(prop, applied) {
   const header = { height: S.height + 1, prev, time: Date.now(), txRoot, proposer: prop.addr, txCount: applied.length };
   return { header, hash: sha3(canon(header)) };
 }
+let finalizing = false;
 function startSlot() {
-  if (pending) return;
+  if (pending || finalizing) return;
   const set = S.validators.concat(S.community.filter(online));
   const prop = set[S.height % set.length];
   const txs = mempool.splice(0, 200), applied = simulate(txs), dx = dexPending.splice(0);
@@ -103,8 +115,11 @@ function startSlot() {
   pending = { header, hash, prop, txs, applied, dx, sigs: new Map(), core: S.validators.includes(prop) };
   setTimeout(finalize, SIGN_WINDOW_MS);
 }
-function finalize() {
-  const P = pending; if (!P) return; pending = null;
+async function finalize() {
+  const P = pending; if (!P) return; pending = null; finalizing = true;
+  try { await finalizeBlock(P); } catch (e) { console.error('finalize failed', e && e.message); mempool = P.txs.concat(mempool); dexPending = P.dx.concat(dexPending); } finally { finalizing = false; }
+}
+async function finalizeBlock(P) {
   let { prop, header, hash } = P, comm = [...P.sigs.values()];
   const propSig = P.core ? null : P.sigs.get(prop.addr);
   if (!P.core && !propSig) { // community proposer offline: skip it, a core validator takes the slot
@@ -116,7 +131,10 @@ function finalize() {
   const atts = S.validators.filter((x) => x !== prop).map((x) => ({ validator: x.addr, name: x.name, sig: sign(x) }))
     .concat(comm.filter((c) => c.addr !== prop.addr).map((c) => ({ validator: c.addr, name: c.name, sig: c.sig, community: true })));
   const valOf = (addr) => S.validators.find((x) => x.addr === addr) || S.community.find((x) => x.addr === addr);
-  const ok = verify(hash, prop.pub, pSig, 'ML-DSA-65') && atts.filter((x) => verify(hash, valOf(x.validator).pub, x.sig, 'ML-DSA-65')).length >= 2;
+  // the hash-based signature comes from the block's genesis validator: the proposer itself, or the one whose turn it is when a community node proposes
+  const anchor = S.validators.includes(prop) ? prop : S.validators[header.height % S.validators.length];
+  const sig2 = await sign2(hash, anchor);
+  const ok = verify(hash, prop.pub, pSig, 'ML-DSA-65') && atts.filter((x) => verify(hash, valOf(x.validator).pub, x.sig, 'ML-DSA-65')).length >= 2 && verify2(hash, anchor.pub2, sig2);
   if (!ok) { mempool = P.txs.concat(mempool); dexPending = P.dx.concat(dexPending); return; }
   const applied = [];
   for (const t of P.applied) { const a = acct(t.from), b = acct(t.to); if (a.bal < t.amount + t.fee - 1e-9 || t.nonce !== a.nonce) continue;
@@ -126,8 +144,8 @@ function finalize() {
   const fees = applied.reduce((x, t) => x + t.fee, 0);
   acct(prop.addr).bal += fees + BLOCK_REWARD; prop.rewards = (prop.rewards || 0) + fees + BLOCK_REWARD;
   for (const x of atts) { acct(x.validator).bal += ATT_REWARD; const v = valOf(x.validator); v.rewards = (v.rewards || 0) + ATT_REWARD; v.attested = (v.attested || 0) + 1; }
-  const block = { ...header, hash, proposerName: prop.name, sig: pSig, attestations: atts, alg: 'ML-DSA-65', hashAlg: 'SHA3-256', fees, reward: BLOCK_REWARD, txList: applied };
-  S.sigsVerified += 1 + atts.length;
+  const block = { ...header, hash, proposerName: prop.name, sig: pSig, attestations: atts, alg: 'ML-DSA-65', sig2, alg2: HASH_ALG, signer2: anchor.addr, signer2Name: anchor.name, hashAlg: 'SHA3-256', fees, reward: BLOCK_REWARD, txList: applied };
+  S.sigsVerified += 2 + atts.length;
   for (const t of applied) S.txIndex[t.hash] = block.height;
   S.height = block.height; S.totalTx += applied.length; prop.produced = (prop.produced || 0) + 1;
   S.blocks.push(block); if (S.blocks.length > KEEP_BLOCKS) S.blocks.splice(0, S.blocks.length - KEEP_BLOCKS);
@@ -138,12 +156,12 @@ function finalize() {
 settle.boot().finally(() => setInterval(startSlot, SLOT_MS));
 const regBody = (o) => canon({ chain: CHAIN_ID, kind: o.kind, name: o.name || '', pub: o.pub });
 const pubVal = (c) => ({ browser: !!c.browser, name: c.name, addr: c.addr, stake: c.stake, produced: c.produced || 0, attested: c.attested || 0, missed: c.missed || 0, rewards: +(c.rewards || 0).toFixed(3), joined: c.joined, online: online(c), lastSeen: c.lastSeen || 0 });
-const coreVal = (v) => ({ name: v.name, addr: v.addr, produced: v.produced, attested: v.attested || 0, rewards: +(v.rewards || 0).toFixed(3), pubBytes: v.pub.length / 2 });
+const coreVal = (v) => ({ name: v.name, addr: v.addr, produced: v.produced, attested: v.attested || 0, rewards: +(v.rewards || 0).toFixed(3), pubBytes: v.pub.length / 2, pub2: v.pub2, alg2: HASH_ALG });
 
 // ---------- live feed (SSE) ----------
 const subs = new Set();
 function broadcast(b) { const m = 'data: ' + JSON.stringify(slim(b)) + '\n\n'; for (const r of subs) r.write(m); }
-const slim = (b) => ({ height: b.height, hash: b.hash, time: b.time, proposerName: b.proposerName, txCount: b.txCount, sigs: 1 + b.attestations.length });
+const slim = (b) => ({ height: b.height, hash: b.hash, time: b.time, proposerName: b.proposerName, txCount: b.txCount, sigs: 1 + b.attestations.length + (b.sig2 ? 1 : 0), hybrid: !!b.sig2 });
 
 // ---------- testnet points: Season 0 ----------
 // users: PT_TX per applied transfer sent (max TX_CAP/day), PT_FAUCET per faucet claim; validators: attestations + proposals - misses;
@@ -346,7 +364,7 @@ const RPC = {
   shor_chainId: () => CHAIN_ID,
   shor_blockNumber: () => S.height,
   shor_getBlock: ([k, full]) => { const b = S.blocks.find((x) => String(x.height) === String(k) || x.hash === k) || (k === 'latest' && S.blocks[S.blocks.length - 1]); if (!b) return null;
-    return full ? b : { ...slim(b), prev: b.prev, txRoot: b.txRoot, proposer: b.proposer, alg: b.alg, txs: b.txList.map((t) => t.hash) }; },
+    return full ? b : { ...slim(b), prev: b.prev, txRoot: b.txRoot, proposer: b.proposer, alg: b.alg, alg2: b.alg2 || null, signer2: b.signer2 || null, txs: b.txList.map((t) => t.hash) }; },
   shor_getBalance: ([a]) => { const ac = S.accounts[a] || {}; return { address: a, tSHOR: ac.bal || 0, tUSD: ac.usd || 0 }; },
   shor_getAccount: ([a]) => { const ac = S.accounts[a] || { bal: 0, nonce: 0, txs: 0 }, pend = mempool.filter((m) => m.from === a).length; return { address: a, balance: ac.bal, nonce: ac.nonce + pend, txs: ac.txs, pubKnown: !!ac.pub, vault: !!S.vaults[a] }; },
   shor_getTransaction: ([h]) => { const b = S.blocks.find((x) => x.height === S.txIndex[h]); const t = b && b.txList.find((x) => x.hash === h); return t ? { ...t, block: b.height, blockHash: b.hash, time: b.time } : null; },
@@ -355,14 +373,14 @@ const RPC = {
     if (Date.now() - last < FAUCET_COOLDOWN) throw { code: -32001, message: 'faucet cooldown: ' + Math.ceil((FAUCET_COOLDOWN - (Date.now() - last)) / 60000) + ' min' };
     S.faucet[a] = Date.now(); acct(a).bal += FAUCET_AMT; acct(a).usd = (acct(a).usd || 0) + USD_FAUCET; ptOf(a).faucet++; dirty = true; return { tSHOR: FAUCET_AMT, tUSD: USD_FAUCET }; },
   shor_estimateFee: () => ({ fee: FEE, unit: 'tSHOR', sigBytes: 2420 }),
-  shor_verify: ([msg, pub, sig, alg]) => { alg = alg || 'ML-DSA-44'; if (!['ML-DSA-44', 'ML-DSA-65', 'ML-DSA-87'].includes(alg)) throw { code: -32602, message: 'alg must be ML-DSA-44/65/87' }; return { valid: verify(String(msg), pub, sig, alg), alg }; },
+  shor_verify: ([msg, pub, sig, alg]) => { alg = alg || 'ML-DSA-44'; if (alg === HASH_ALG) return { valid: /^[0-9a-f]{64}$/.test(pub || '') && verify2(String(msg), pub, String(sig || '')), alg }; if (!['ML-DSA-44', 'ML-DSA-65', 'ML-DSA-87'].includes(alg)) throw { code: -32602, message: 'alg must be ML-DSA-44/65/87 or ' + HASH_ALG }; return { valid: verify(String(msg), pub, sig, alg), alg }; },
   shor_getValidators: () => ({ core: S.validators.map(coreVal), community: S.community.map(pubVal) }),
   shor_getPending: () => (pending ? { height: pending.header.height, hash: pending.hash, proposer: pending.prop.addr, header: pending.header } : null),
   shor_getPool: () => { const d = dexState(); delete d.hist; return d; },
   shor_getVault: ([a]) => (S.vaults[a] ? vaultView(S.vaults[a]) : null),
   shor_getSettlement: () => settle.view(30),
   shor_getBatch: ([i]) => settle.batch(i),
-  shor_algorithms: () => ({ blocks: 'ML-DSA-65', tx: 'ML-DSA-44', hash: 'SHA3-256', address: 'shor1 + sha3_256(pubkey)[0..20]', standard: 'NIST FIPS 204', layer: 3, settlesTo: 'Elysium (chain 99901)' }),
+  shor_algorithms: () => ({ blocks: 'ML-DSA-65', blocksHashBased: HASH_ALG, hybridBlocks: true, tx: 'ML-DSA-44', hash: 'SHA3-256', address: 'shor1 + sha3_256(pubkey)[0..20]', standard: 'NIST FIPS 204 + FIPS 205', layer: 3, settlesTo: 'Elysium (chain 99901)' }),
 };
 function rpcOne(m) {
   if (!m || m.jsonrpc !== '2.0' || typeof m.method !== 'string') return { jsonrpc: '2.0', id: m && m.id != null ? m.id : null, error: { code: -32600, message: 'invalid request' } };
@@ -378,7 +396,7 @@ function stats() {
   return { chain: CHAIN_ID, height: S.height, totalTx: S.totalTx, accounts: Object.keys(S.accounts).length, sigsVerified: S.sigsVerified, mempool: mempool.length,
     tps: +(last.reduce((s, b) => s + b.txCount, 0) / span).toFixed(2), slotMs: SLOT_MS, validators: S.validators.map(coreVal), community: S.community.map(pubVal), economics: { stake: STAKE, blockReward: BLOCK_REWARD, attestReward: ATT_REWARD, fee: FEE, signWindowMs: SIGN_WINDOW_MS },
     layer: 3, settlesTo: 'Elysium', settlement: (({ contract, deployed, posting, sealed, posted, settledHeight, batchBlocks, open, lastPostedAt, l2 }) => ({ contract, deployed, posting, sealed, posted, settledHeight, batchBlocks, open, lastPostedAt, l2ChainId: l2.chainId }))(settle.view(0)),
-    alg: { blocks: 'ML-DSA-65', tx: 'ML-DSA-44', hash: 'SHA3-256' }, sizes: { ed25519Sig: 64, mldsa44Sig: 2420, mldsa65Sig: 3309, mldsa44Pub: 1312 }, mint: SHOR_MINT };
+    alg: { blocks: 'ML-DSA-65', blocksHashBased: HASH_ALG, tx: 'ML-DSA-44', hash: 'SHA3-256' }, sizes: { ed25519Sig: 64, mldsa44Sig: 2420, mldsa65Sig: 3309, mldsa44Pub: 1312, slhdsa128sSig: HASH_SIG_BYTES, slhdsa128sPub: 32 }, mint: SHOR_MINT };
 }
 http.createServer(async (req, res) => {
   if (req.url.startsWith('/scan/')) { req.url = '/scan'; }
@@ -402,6 +420,7 @@ http.createServer(async (req, res) => {
     if (p === '/api/tx' && req.method === 'POST') { const t = await body(req); t.fee = FEE; const err = checkTx(t); if (err) return send(res, 400, { error: err });
       mempool.push(t); return send(res, 200, { ok: true, hash: txHash(t), verified: 'ML-DSA-44' }); }
     if (p === '/api/pending') return send(res, 200, pending ? { chain: CHAIN_ID, height: pending.header.height, hash: pending.hash, proposer: pending.prop.addr, proposerName: pending.prop.name, header: pending.header } : { height: null });
+    if (p === '/api/validators/keys') return send(res, 200, { lattice: 'ML-DSA-65', hashBased: HASH_ALG, validators: S.validators.map((v) => ({ name: v.name, addr: v.addr, pub: v.pub, pub2: v.pub2 })) });
     if (p === '/api/validators') return send(res, 200, { core: S.validators.map(coreVal), community: S.community.map(pubVal), economics: { stake: STAKE, blockReward: BLOCK_REWARD, attestReward: ATT_REWARD, fee: FEE } });
     if (p === '/api/attest' && req.method === 'POST') { const { addr, hash, sig } = await body(req); const c = S.community.find((x) => x.addr === addr);
       if (!c) return send(res, 404, { error: 'unknown validator' }); if (!pending || pending.hash !== hash) return send(res, 409, { error: 'slot closed' });

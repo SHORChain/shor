@@ -1,7 +1,7 @@
 {
   "name": "shor",
   "version": "0.1.0",
-  "description": "SHOR Chain: a quantum-resistant layer 3 on Elysium. Blocks, attestations and transactions signed with ML-DSA (FIPS 204); batches settled to Elysium.",
+  "description": "SHOR Chain: a quantum-resistant layer 3 on Elysium. Blocks, attestations and transactions signed with ML-DSA (FIPS 204), blocks signed again with SLH-DSA (FIPS 205); batches settled to Elysium.",
   "license": "MIT",
   "private": true,
   "engines": {
@@ -10,7 +10,7 @@
   "scripts": {
     "start": "node server/index.js",
     "dev": "node _dev/dev.mjs",
-    "test": "node test/settle.test.cjs && node test/e2e-launchpad.cjs",
+    "test": "node test/settle.test.cjs && node test/e2e-launchpad.cjs && node test/e2e-hybrid.cjs",
     "test:settle": "node test/e2e-settle.mjs",
     "test:contracts": "cd contracts && forge test"
   },

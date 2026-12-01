@@ -62,7 +62,7 @@ section.s{padding:clamp(70px,9vw,130px) 0;border-bottom:1px solid var(--line)}
 <section class="s" id="layers"><div class="wrap">
   <div class="sh reveal"><span class="num">02</span><div><h2>Where it sits.</h2><p class="lead">A layer 3 is a chain that keeps its record on a layer 2 instead of running alone. SHOR Chain produces its own blocks every four seconds and writes a commitment to them on Elysium, which settles to Hyperliquid in turn.</p></div></div>
   <div class="body reveal">
-    <div class="card layer me"><span class="l">L3</span><div><h3>SHOR Chain</h3><div class="cap">this chain</div></div><p>Blocks, validator votes and transactions signed with ML-DSA and hashed with SHA3-256. Wallet keys are made in your browser and never leave it.</p></div>
+    <div class="card layer me"><span class="l">L3</span><div><h3>SHOR Chain</h3><div class="cap">this chain</div></div><p>Blocks, validator votes and transactions signed with ML-DSA and hashed with SHA3-256. Every block is signed a second time with SLH-DSA, a hash-based scheme. Wallet keys are made in your browser and never leave it.</p></div>
     <div class="arrow">↓ one commitment per batch of blocks</div>
     <div class="card layer"><span class="l">L2</span><div><h3>Elysium</h3><div class="cap">chain 99901 · settlement</div></div><p>Holds the ShorSettlement contract. Each batch adds two roots to an append-only chain of batches that nobody, the sequencer included, can rewrite.</p></div>
     <div class="arrow">↓ elysium's own settlement</div>
@@ -90,13 +90,14 @@ section.s{padding:clamp(70px,9vw,130px) 0;border-bottom:1px solid var(--line)}
 </div></section>
 
 <section class="s" id="live"><div class="wrap">
-  <div class="sh reveal"><span class="num">05</span><div><h2>The chain, right now.</h2><p class="lead">Validators take turns proposing. A block is final when its proposer and at least two others have signed its hash with ML-DSA-65, and each signature is checked before the block is accepted.</p></div></div>
+  <div class="sh reveal"><span class="num">05</span><div><h2>The chain, right now.</h2><p class="lead">Validators take turns proposing. A block is final when its proposer and at least two others have signed its hash with ML-DSA-65 and a genesis validator has signed it again with SLH-DSA. <b>Two post-quantum families, lattice and hash-based, on every block.</b> Both must verify before the block is accepted.</p></div></div>
   <div class="body live reveal"><div class="nums"><div class="card"><span>blocks</span><b id="n_h">—</b></div><div class="card"><span>transactions</span><b id="n_tx">—</b></div><div class="card"><span>accounts</span><b id="n_ac">—</b></div><div class="card"><span>validators</span><b id="n_v">—</b></div></div><div class="card" id="blocks" style="overflow:hidden"></div></div>
 </div></section>
 
 <section class="s" id="roadmap"><div class="wrap">
   <div class="sh reveal"><span class="num">06</span><div><h2>What is done,<br>what is next.</h2></div></div>
   <div class="body rm reveal">
+    <div><span class="tag on">live</span><div><h4>Hybrid blocks</h4><p>Every block signed by two post-quantum families: ML-DSA (lattice) and SLH-DSA (hash-based). A break of either one alone forges nothing. <a href="/docs#hybrid">How it works</a>.</p></div></div>
     <div><span class="tag on">live</span><div><h4>The layer 3</h4><p>Lattice-signed blocks every four seconds, an open validator set, a browser wallet and an explorer.</p></div></div>
     <div><span class="tag on">live</span><div><h4>Apps</h4><p><a href="/dex">DEX</a>, <a href="/launchpad">launchpad</a>, <a href="/vault">vaults</a>, a public <a href="/rpc">RPC</a> and SDK.</p></div></div>
     <div><span class="tag" id="rm3t">now</span><div><h4>Settlement on Elysium</h4><p id="rm3">Batches are sealed with their roots and posted to the ShorSettlement contract on Elysium.</p></div></div>
@@ -112,6 +113,7 @@ section.s{padding:clamp(70px,9vw,130px) 0;border-bottom:1px solid var(--line)}
     <div><h5>What exactly is written to Elysium?</h5><p>Per batch: the first and last block height, a SHA3-256 Merkle root of the block hashes in that range, and a SHA3-256 Merkle root of every account (address, tSHOR, tUSD, nonce) after the last block. The contract adds a running hash over all batches. It stores no funds.</p></div>
     <div><h5>Does Elysium verify the lattice signatures?</h5><p>No. ML-DSA signatures are checked by every SHOR node before a transaction or block is accepted, and you can check them yourself in the <a href="/explorer">explorer</a>. Elysium records the result. What Elysium guarantees is that the record cannot be changed afterwards and that everyone sees the same one.</p></div>
     <div><h5>Is there a bridge?</h5><p>Not yet. The settlement contract is a record, not a vault: it cannot hold or move anyone's funds. A bridge is planned only for when withdrawals can be proven against the state root on Elysium.</p></div>
+    <div><h5>What if lattices are weakened one day?</h5><p>Blocks do not rest on lattices alone. Every block carries an ML-DSA signature (lattice) and an SLH-DSA signature (hash-based, NIST FIPS 205) over the same hash, and it is final only when both verify. You can check both in your browser from any block in the <a href="/explorer">explorer</a>.</p></div>
     <div><h5>Where are my keys?</h5><p>In your browser. The wallet makes an ML-DSA-44 keypair on your device and keeps the secret there. Transactions are signed locally and only the signature and public key are sent.</p></div>
     <div><h5>What are tSHOR and $SHOR?</h5><p>$SHOR is the coin of SHOR Chain: it pays gas on every transaction, stakes validators, and is burned by the launchpad (20 per launch and half of every trade fee). On the testnet it runs as tSHOR, which you claim from the faucet in the <a href="/wallet">wallet</a>. The $SHOR contract address appears on this page when it launches. <a href="/docs#token">How the coin is used</a>.</p></div>
     <div><h5>Can I run a validator?</h5><p>Yes. Stake 500 tSHOR and sign block headers with the single-file node or from a browser tab at <a href="/node">/node</a>. Rewards are 2 tSHOR plus fees per proposed block and 0.25 tSHOR per attestation.</p></div>
