@@ -100,7 +100,7 @@ section.s{padding:clamp(70px,9vw,130px) 0;border-bottom:1px solid var(--line)}
     <div><span class="tag on">live</span><div><h4>The layer 3</h4><p>Lattice-signed blocks every four seconds, an open validator set, a browser wallet and an explorer.</p></div></div>
     <div><span class="tag on">live</span><div><h4>Apps</h4><p><a href="/dex">DEX</a>, <a href="/launchpad">launchpad</a>, <a href="/vault">vaults</a>, a public <a href="/rpc">RPC</a> and SDK.</p></div></div>
     <div><span class="tag" id="rm3t">now</span><div><h4>Settlement on Elysium</h4><p id="rm3">Batches are sealed with their roots and posted to the ShorSettlement contract on Elysium.</p></div></div>
-    <div><span class="tag">now</span><div><h4>$SHOR</h4><p>The token launches and funds the work below.</p></div></div>
+    <div><span class="tag">now</span><div><h4>$SHOR</h4><p>The coin of the L3 launches: gas, validator stake and launchpad burns. It funds the work below.</p></div></div>
     <div><span class="tag">next</span><div><h4>Proofs</h4><p>Account proofs against the state root on Elysium, so a balance can be checked without trusting any node. A bridge follows only once withdrawals can be proven on Elysium, never on the sequencer's word.</p></div></div>
   </div>
 </div></section>
@@ -113,7 +113,7 @@ section.s{padding:clamp(70px,9vw,130px) 0;border-bottom:1px solid var(--line)}
     <div><h5>Does Elysium verify the lattice signatures?</h5><p>No. ML-DSA signatures are checked by every SHOR node before a transaction or block is accepted, and you can check them yourself in the <a href="/explorer">explorer</a>. Elysium records the result. What Elysium guarantees is that the record cannot be changed afterwards and that everyone sees the same one.</p></div>
     <div><h5>Is there a bridge?</h5><p>Not yet. The settlement contract is a record, not a vault: it cannot hold or move anyone's funds. A bridge is planned only for when withdrawals can be proven against the state root on Elysium.</p></div>
     <div><h5>Where are my keys?</h5><p>In your browser. The wallet makes an ML-DSA-44 keypair on your device and keeps the secret there. Transactions are signed locally and only the signature and public key are sent.</p></div>
-    <div><h5>What are tSHOR and $SHOR?</h5><p>tSHOR is the coin of the network today: it pays fees, stakes validators and trades in the apps. Claim it from the faucet in the <a href="/wallet">wallet</a>. $SHOR is the project's token; its contract address appears on this page when it launches.</p></div>
+    <div><h5>What are tSHOR and $SHOR?</h5><p>$SHOR is the coin of SHOR Chain: it pays gas on every transaction, stakes validators, and is burned by the launchpad (20 per launch and half of every trade fee). On the testnet it runs as tSHOR, which you claim from the faucet in the <a href="/wallet">wallet</a>. The $SHOR contract address appears on this page when it launches. <a href="/docs#token">How the coin is used</a>.</p></div>
     <div><h5>Can I run a validator?</h5><p>Yes. Stake 500 tSHOR and sign block headers with the single-file node or from a browser tab at <a href="/node">/node</a>. Rewards are 2 tSHOR plus fees per proposed block and 0.25 tSHOR per attestation.</p></div>
   </div>
 </div></section>

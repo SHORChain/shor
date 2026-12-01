@@ -58,12 +58,17 @@ POST /api/tx                 submit signed transaction
 POST /api/faucet             { address }
 GET  /api/live               server-sent events, one per block</pre>
 <h2 id="token">$SHOR</h2>
-<p>$SHOR is the project's token. Its contract address is shown on the front page with a copy button once it launches. tSHOR is the network's gas asset, claimed from the faucet; it is separate from $SHOR.</p>
+<p>$SHOR is the coin of SHOR Chain. Its contract address is shown on the front page with a copy button once it launches. On the testnet the coin runs as tSHOR, claimed from the faucet, and it does four jobs:</p>
+<ul><li><b>Gas.</b> Every transfer, swap and vault payment pays a fixed fee of 0.001. The fee goes to the validator that proposes the block.</li>
+<li><b>Validator stake.</b> Running a validator takes a stake of 500. A proposer earns 2 per block plus every fee inside it, and 0.25 per attestation.</li>
+<li><b>Launch burn.</b> Launching a token on the <a href="/launchpad">launchpad</a> costs 20, and all of it is burned.</li>
+<li><b>Trade burn.</b> Every launchpad buy and sell pays a 1% fee. Half goes to the token's creator and half is burned.</li></ul>
+<p>Launchpad fees are paid in the coin itself, so they are burned directly with no buyback step. The running total is shown on the launchpad page as "tSHOR burned".</p>
 <h2 id="faq">FAQ</h2>
 <div class="faq"><b>Is quantum resistance real or marketing?</b><p>Real. ML-DSA is a published NIST standard and every signature on this network is one. Open any block in the explorer to see the full ML-DSA-65 signatures and their byte sizes.</p></div>
 <div class="faq"><b>Why are signatures so much bigger?</b><p>Lattice signatures trade size for quantum security: 2,420 bytes versus 64 for Ed25519. SHOR is designed around that size from the start.</p></div>
 <div class="faq"><b>Does the server ever see my key?</b><p>No. Keys are generated and used in your browser. The node only receives your public key and signature.</p></div>
-<div class="faq"><b>Which network is this?</b><p>shor-l3-1, the SHOR layer 3. tSHOR is its gas asset and comes from the faucet. Batches settle to Elysium, chain 99901.</p></div>
+<div class="faq"><b>Which network is this?</b><p>shor-l3-1, the SHOR layer 3. Gas is paid in tSHOR, the testnet form of $SHOR, which comes from the faucet. Batches settle to Elysium, chain 99901.</p></div>
 <div class="faq"><b>Is there a bridge to Elysium?</b><p>Not yet. The settlement contract records batches and holds no funds. A bridge is planned only for when withdrawals can be proven against the state root on Elysium.</p></div>
 <div class="faq"><b>Why ML-DSA and not SPHINCS+ or Falcon?</b><p>ML-DSA is NIST's primary general-purpose signature standard, with fast signing and verification. SLH-DSA (SPHINCS+) signatures are larger and slower; Falcon needs delicate floating-point sampling.</p></div>
 </article></main>
