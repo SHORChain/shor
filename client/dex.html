@@ -77,7 +77,8 @@ async function send(op) { const m = $('msg'); m.innerHTML = '<span class="mu">si
   const body = { ...op, from: W.addr, dnonce: A.dnonce }; const msg = canon({ amount: body.amount, chain: 'shor-l3-1', dnonce: body.dnonce, fee: FEE, from: body.from, kind: body.kind, minOut: body.minOut, side: body.side || '' });
   const sig = hex(ml_dsa44.sign(W.sk, new TextEncoder().encode(msg)));
   m.innerHTML = `<span class="mu">signed · 2,420-byte signature ${sig.slice(0, 16)}… · verifying on the node…</span>`;
-  const r = await (await fetch('/api/dex', { method: 'POST', body: JSON.stringify({ ...body, pub: W.pub, sig }) })).json();
+  let two = {}; const H = await (await import('/hybrid.js')).hybridFor(W.addr); if (H) { m.innerHTML = '<span class="mu">hybrid-locked wallet · adding the SLH-DSA signature…</span>'; await new Promise((r) => setTimeout(r, 40)); two = { pub2: H.pub2, sig2: H.sign2(msg) }; }
+  const r = await (await fetch('/api/dex', { method: 'POST', body: JSON.stringify({ ...body, pub: W.pub, sig, ...two }) })).json();
   m.innerHTML = r.error ? `<span style="color:#ff5a4d">✗ ${r.error}</span>` : `<span class="ok">✓ verified (FIPS 204) and executed: ${n(r.inAmt)} ${r.inSym} → ${n(r.out)} ${r.outSym}</span><br><span class="dim">tx ${r.hash.slice(0, 20)}… lands in the next block</span>`;
   $('in').value = ''; $('lq').value = ''; await load(); }
 window.swap = () => { const q = quote(); if (!q.x || !W) return; send({ kind: 'swap', side, amount: q.x, minOut: +(q.y * 0.99).toFixed(8) }); };

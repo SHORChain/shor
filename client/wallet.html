@@ -51,6 +51,12 @@
     <div class="log" id="slog"></div>
    </div>
    <div class="card pane" style="margin-top:24px">
+    <div class="lbl">Hybrid lock</div>
+    <p style="color:var(--mu);font-size:14px;line-height:1.6" id="hinfo">Add a second key from a different family. Once locked, nothing leaves this account without both an ML-DSA (lattice) and an SLH-DSA (hash-based) signature. The second key comes from the same seed, so there is nothing new to back up. A lock is permanent. Hash-based signing is slow by design: expect about 15 seconds per action in a browser.</p>
+    <div class="row"><button class="btn pri" id="lock" style="flex:1;justify-content:center">Lock this wallet</button></div>
+    <div class="log" id="hlog"></div>
+   </div>
+   <div class="card pane" style="margin-top:24px">
     <div class="lbl">Backup</div>
     <p style="color:var(--mu);font-size:14px;line-height:1.6">Your wallet is derived from a 32-byte seed. Save it somewhere safe; anyone with the seed controls the wallet.</p>
     <div class="row"><button class="btn" id="show">Reveal seed</button><button class="btn" id="forget">Remove from this device</button></div>
@@ -62,6 +68,7 @@
 <script src="/common.js"></script>
 <script type="module">
 import { ml_dsa44 } from 'https://cdn.jsdelivr.net/npm/@noble/post-quantum@0.2.1/ml-dsa.js/+esm';
+import { hybridKey, lockBody } from '/hybrid.js';
 chrome('/wallet');
 const hex = (u) => [...u].map((b) => b.toString(16).padStart(2, '0')).join(''), unhex = (h) => new Uint8Array(h.match(/../g).map((x) => parseInt(x, 16)));
 const sha3 = async (u) => { const { sha3_256 } = await import('https://cdn.jsdelivr.net/npm/@noble/hashes@1.5.0/sha3.js/+esm'); return hex(sha3_256(u)); };
@@ -74,7 +81,8 @@ async function open(seedHex) {
   W = { seed: seedHex, sk: k.secretKey, pub, addr: 'shor1' + (await sha3(k.publicKey)).slice(0, 40) };
   $('empty').style.display = 'none'; $('main').style.display = ''; $('addr').textContent = W.addr; $('exl').href = '/explorer/account/' + W.addr; refresh();
 }
-async function refresh() { if (!W) return; const a = await (await fetch('/api/account/' + W.addr)).json(); W.nonce = a.nonce; $('bal').textContent = (+a.balance.toFixed(4)).toLocaleString();
+async function refresh() { if (!W) return; const a = await (await fetch('/api/account/' + W.addr)).json(); W.nonce = a.nonce; W.lock = a.hybrid;
+  if (a.hybrid) { $('lock').style.display = 'none'; $('hinfo').innerHTML = `<b style="color:var(--ok)">Locked.</b> Every transfer, swap, launch and vault action from this wallet now needs two signatures: ML-DSA-44 and SLH-DSA-SHA2-128s. Hash-based key <span class="m" style="color:var(--or2);word-break:break-all">${a.hybrid}</span>`; } $('bal').textContent = (+a.balance.toFixed(4)).toLocaleString();
   $('hist').innerHTML = a.recent.length ? a.recent.map((t) => { const out = t.from === W.addr; return `<tr><td><a href="/explorer/block/${t.block}" style="color:var(--or2)">#${t.block}</a></td><td>${out ? 'sent' : 'received'}</td><td><span class="mono-trunc" style="max-width:140px">${out ? t.to : t.from}</span></td><td style="text-align:right;color:${out ? '#ff5a4d' : 'var(--ok)'}">${out ? '−' : '+'}${t.amount}</td></tr>`; }).join('') : '<tr><td colspan="4" style="color:var(--dim)">No transactions yet.</td></tr>'; }
 setInterval(refresh, 4000);
 $('gen').onclick = async () => { const s = hex(crypto.getRandomValues(new Uint8Array(32))); try { localStorage.setItem('shor_seed', s); } catch {} log('glog', 'Generating lattice keypair…'); await open(s); toast('ML-DSA-44 wallet created'); };
@@ -85,9 +93,15 @@ $('send').onclick = async () => { const to = $('to').value.trim(), amount = +$('
   if (!/^shor1[0-9a-f]{40}$/.test(to)) return log('slog', 'Enter a valid shor1… address.', 'er'); if (!(amount > 0)) return log('slog', 'Enter an amount.', 'er');
   const t = { from: W.addr, to, amount, nonce: W.nonce, fee: 0.001 }; const t0 = performance.now();
   const sig = ml_dsa44.sign(W.sk, new TextEncoder().encode(canon({ amount: t.amount, chain: 'shor-l3-1', fee: t.fee, from: t.from, nonce: t.nonce, to: t.to })));
-  const ms = (performance.now() - t0).toFixed(1); log('slog', `Signed locally with ML-DSA-44 in ${ms} ms (${sig.length.toLocaleString()} B). Broadcasting…`);
-  const r = await (await fetch('/api/tx', { method: 'POST', body: JSON.stringify({ ...t, pub: W.pub, sig: hex(sig) }) })).json();
-  if (r.ok) { log('slog', `✓ Verified by the network (${r.verified}). Tx <a href="/explorer/tx/${r.hash}" style="color:var(--or2)">${short(r.hash)}</a> lands in the next block.`, 'ok'); $('amt').value = ''; W.nonce++; } else log('slog', r.error, 'er'); };
+  const ms = (performance.now() - t0).toFixed(1); let two = {};
+  if (W.lock) { log('slog', `Signed with ML-DSA-44 in ${ms} ms. Signing with SLH-DSA-SHA2-128s…`); await new Promise((r) => setTimeout(r, 40)); const t1 = performance.now(), h = await hybridKey(W.seed); two = { pub2: h.pub2, sig2: h.sign2(canon({ amount: t.amount, chain: 'shor-l3-1', fee: t.fee, from: t.from, nonce: t.nonce, to: t.to })) }; log('slog', `Two signatures: ML-DSA-44 (${sig.length.toLocaleString()} B, ${ms} ms) + SLH-DSA (7,856 B, ${((performance.now() - t1) / 1000).toFixed(1)} s). Broadcasting…`); }
+  else log('slog', `Signed locally with ML-DSA-44 in ${ms} ms (${sig.length.toLocaleString()} B). Broadcasting…`);
+  const r = await (await fetch('/api/tx', { method: 'POST', body: JSON.stringify({ ...t, pub: W.pub, sig: hex(sig), ...two }) })).json();
+  if (r.ok) { log('slog', `✓ Verified by the network (${W.lock ? 'ML-DSA-44 + SLH-DSA-SHA2-128s' : r.verified}). Tx <a href="/explorer/tx/${r.hash}" style="color:var(--or2)">${short(r.hash)}</a> lands in the next block.`, 'ok'); $('amt').value = ''; W.nonce++; } else log('slog', r.error, 'er'); };
+$('lock').onclick = async () => { if (!confirm('Lock this wallet to two signature families? This cannot be undone.')) return; $('lock').disabled = true;
+  try { log('hlog', 'Deriving the hash-based key and signing with both…'); await new Promise((r) => setTimeout(r, 40)); const h = await hybridKey(W.seed), msg = lockBody(W.addr, h.pub2), t0 = performance.now(), sig2 = h.sign2(msg), s = ((performance.now() - t0) / 1000).toFixed(1);
+    const r = await (await fetch('/api/lock', { method: 'POST', body: JSON.stringify({ from: W.addr, pub: W.pub, pub2: h.pub2, sig: hex(ml_dsa44.sign(W.sk, new TextEncoder().encode(msg))), sig2 }) })).json();
+    if (r.ok) { log('hlog', `✓ Locked. The node verified both signatures (SLH-DSA signed here in ${s} s).`, 'ok'); toast('Hybrid lock on'); refresh(); } else { log('hlog', r.error, 'er'); $('lock').disabled = false; } } catch (e) { log('hlog', 'Could not lock: ' + e.message, 'er'); $('lock').disabled = false; } };
 $('show').onclick = () => { $('seedbox').textContent = W.seed; };
 $('forget').onclick = () => { if (!confirm('Remove this wallet from this browser? Make sure you saved the seed.')) return; try { localStorage.removeItem('shor_seed'); } catch {} location.reload(); };
 const s = getSeed(); if (s) open(s);

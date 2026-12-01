@@ -53,6 +53,14 @@ const sk2Cache = new Map(); const sk2Of = (v) => sk2Cache.get(v.addr) || (sk2Cac
 const verify2 = (msg, pub2Hex, sigHex) => { try { return crypto.verify(null, Buffer.from(msg), crypto.createPublicKey({ key: Buffer.concat([SLH_SPKI, Buffer.from(pub2Hex, 'hex')]), format: 'der', type: 'spki' }), Buffer.from(sigHex, 'hex')); } catch { return false; } };
 // signing runs on the thread pool: an SLH-DSA-128s signature takes about half a second and must not hold up requests
 const sign2 = (msg, v) => new Promise((res, rej) => crypto.sign(null, Buffer.from(msg), sk2Of(v), (e, sig) => e ? rej(e) : res(sig.toString('hex'))));
+// ---------- hybrid wallets: an account can bind a second, hash-based key ----------
+// POST /api/lock binds an SLH-DSA-SHA2-128s key to an account, signed by both keys. The binding is permanent. From then on every
+// transfer, swap, launchpad order and vault action from that account must also carry a valid SLH-DSA signature over the same body.
+S.locks = S.locks || {};
+const lockBody = (from, pub2) => JSON.stringify({ chain: CHAIN_ID, from, kind: 'hybrid-lock', pub2 }, ['chain', 'from', 'kind', 'pub2']);
+const lockErr = (from, msg, pub2, sig2) => { const lk = S.locks[from]; if (!lk) return null;
+  if (pub2 !== lk) return 'this account is hybrid-locked: it also needs a signature from its SLH-DSA key';
+  if (!/^[0-9a-f]{15712}$/.test(sig2 || '') || !verify2(msg, lk, sig2)) return 'invalid SLH-DSA signature'; S.sigsVerified++; return null; };
 // a deploy or restart sends SIGTERM: write the state once more, synchronously, before leaving
 let leaving = false; for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { if (leaving) return; leaving = true; try { fs.writeFileSync(TMP, JSON.stringify(S)); swap(); console.log('state saved on', sig, '· height', S.height); } catch (x) { console.error('final save failed', x.message); } process.exit(0); });
 // one bad request or a failed timer must never stop the chain: log it and keep producing blocks
@@ -78,7 +86,8 @@ function checkTx(t) {
   if (!/^[0-9a-f]{4840}$/.test(t.sig || '')) return 'signature must be ML-DSA-44 (2420 bytes)';
   if (!verify(txBody(t), t.pub, t.sig, 'ML-DSA-44')) return 'invalid ML-DSA signature';
   S.sigsVerified++;
-  const a = acct(t.from), pend = mempool.filter((m) => m.from === t.from);
+  { const le = lockErr(t.from, txBody(t), t.pub2, t.sig2); if (le) return le; }
+  const a = acct(t.from), pend = queued().filter((m) => m.from === t.from);
   if (t.nonce !== a.nonce + pend.length) return 'bad nonce (expected ' + (a.nonce + pend.length) + ')';
   const spent = pend.reduce((s, m) => s + m.amount + m.fee, 0);
   if (a.bal - spent < t.amount + t.fee - 1e-9) return 'insufficient balance';
@@ -93,7 +102,10 @@ const txHash = (t) => sha3(txBody(t) + t.sig);
 const STAKE = 500, BLOCK_REWARD = 2, ATT_REWARD = 0.25, SIGN_WINDOW_MS = 2600, ONLINE_MS = 20000, MAX_COMMUNITY = 64;
 S.community = S.community || [];
 const online = (c) => Date.now() - (c.lastSeen || 0) < ONLINE_MS;
-let pending = null;
+// transfers taken out of the mempool for the block being signed. They still count toward an account's next nonce and its spendable balance,
+// otherwise a transfer sent during the signing window reuses a nonce, is accepted, and is then dropped when the block applies.
+let pending = null, flight = [];
+const queued = () => flight.concat(mempool);
 function simulate(txs) { // pick the txs that will apply, without mutating state
   const tmp = {}, get = (k) => tmp[k] || (tmp[k] = { bal: (S.accounts[k] || {}).bal || 0, nonce: (S.accounts[k] || {}).nonce || 0 }), out = [];
   for (const t of txs) { const a = get(t.from), b = get(t.to); if (a.bal < t.amount + t.fee - 1e-9 || t.nonce !== a.nonce) continue; a.bal -= t.amount + t.fee; a.nonce++; b.bal += t.amount; out.push(t); }
@@ -110,14 +122,14 @@ function startSlot() {
   if (pending || finalizing) return;
   const set = S.validators.concat(S.community.filter(online));
   const prop = set[S.height % set.length];
-  const txs = mempool.splice(0, 200), applied = simulate(txs), dx = dexPending.splice(0);
+  const txs = mempool.splice(0, 200), applied = simulate(txs); flight = txs; const dx = dexPending.splice(0);
   const { header, hash } = makeHeader(prop, applied.concat(dx));
   pending = { header, hash, prop, txs, applied, dx, sigs: new Map(), core: S.validators.includes(prop) };
   setTimeout(finalize, SIGN_WINDOW_MS);
 }
 async function finalize() {
   const P = pending; if (!P) return; pending = null; finalizing = true;
-  try { await finalizeBlock(P); } catch (e) { console.error('finalize failed', e && e.message); mempool = P.txs.concat(mempool); dexPending = P.dx.concat(dexPending); } finally { finalizing = false; }
+  try { await finalizeBlock(P); } catch (e) { console.error('finalize failed', e && e.message); mempool = P.txs.concat(mempool); dexPending = P.dx.concat(dexPending); } finally { finalizing = false; flight = []; }
 }
 async function finalizeBlock(P) {
   let { prop, header, hash } = P, comm = [...P.sigs.values()];
@@ -235,6 +247,7 @@ function dexOp(o) {
   if (!/^[0-9a-f]{2624}$/.test(o.pub || '') || addrOf(o.pub) !== o.from) return 'pubkey must be the ML-DSA-44 key for from';
   if (!/^[0-9a-f]{4840}$/.test(o.sig || '') || !verify(dexBody(o), o.pub, o.sig, 'ML-DSA-44')) return 'invalid ML-DSA signature';
   S.sigsVerified++;
+  { const le = lockErr(o.from, dexBody(o), o.pub2, o.sig2); if (le) return le; }
   const a = acct(o.from); a.usd = a.usd || 0; a.dn = a.dn || 0;
   if (o.dnonce !== a.dn) return 'bad dnonce (expected ' + a.dn + ')';
   const P = S.pool; let rec;
@@ -313,7 +326,7 @@ const vApproveBody = (v, p) => canon({ amount: p.amount, chain: CHAIN_ID, kind: 
 const ADDR_RE = /^shor1[0-9a-f]{40}$/;
 function pqAuth(o, msg) { if (!ADDR_RE.test(o.from || '')) return 'bad signer address';
   if (!/^[0-9a-f]{2624}$/.test(o.pub || '') || addrOf(o.pub) !== o.from) return 'pubkey must be the ML-DSA-44 key for from';
-  if (!/^[0-9a-f]{4840}$/.test(o.sig || '') || !verify(msg, o.pub, o.sig, 'ML-DSA-44')) return 'invalid ML-DSA-44 signature'; S.sigsVerified++; return null; }
+  if (!/^[0-9a-f]{4840}$/.test(o.sig || '') || !verify(msg, o.pub, o.sig, 'ML-DSA-44')) return 'invalid ML-DSA-44 signature'; S.sigsVerified++; return lockErr(o.from, msg, o.pub2, o.sig2); }
 const vaultView = (v) => ({ ...v, balance: (S.accounts[v.addr] || {}).bal || 0 });
 function vaultOp(kind, o) {
   if (kind === 'create') {
@@ -343,7 +356,8 @@ function vaultOp(kind, o) {
 }
 function approve(v, p, o, viaPropose) {
   if (viaPropose) { // proposer's approval is a second signature over the approve body
-    if (!/^[0-9a-f]{4840}$/.test(o.asig || '') || !verify(vApproveBody(v, p), o.pub, o.asig, 'ML-DSA-44')) { v.proposals.pop(); return 'invalid approval signature'; } S.sigsVerified++; }
+    if (!/^[0-9a-f]{4840}$/.test(o.asig || '') || !verify(vApproveBody(v, p), o.pub, o.asig, 'ML-DSA-44')) { v.proposals.pop(); return 'invalid approval signature'; } S.sigsVerified++;
+    { const le = lockErr(o.from, vApproveBody(v, p), o.pub2, o.asig2); if (le) { v.proposals.pop(); return le; } } }
   const a = acct(v.addr), last = p.approvals.length + 1 >= v.threshold;
   if (last && a.bal < p.amount + FEE - 1e-9) { if (viaPropose) v.proposals.pop(); return 'vault balance too low: has ' + a.bal + ' tSHOR, needs ' + (p.amount + FEE); }
   p.approvals.push({ by: o.from, at: Date.now(), sig: (viaPropose ? o.asig : o.sig).slice(0, 32) + '…' });
@@ -366,7 +380,7 @@ const RPC = {
   shor_getBlock: ([k, full]) => { const b = S.blocks.find((x) => String(x.height) === String(k) || x.hash === k) || (k === 'latest' && S.blocks[S.blocks.length - 1]); if (!b) return null;
     return full ? b : { ...slim(b), prev: b.prev, txRoot: b.txRoot, proposer: b.proposer, alg: b.alg, alg2: b.alg2 || null, signer2: b.signer2 || null, txs: b.txList.map((t) => t.hash) }; },
   shor_getBalance: ([a]) => { const ac = S.accounts[a] || {}; return { address: a, tSHOR: ac.bal || 0, tUSD: ac.usd || 0 }; },
-  shor_getAccount: ([a]) => { const ac = S.accounts[a] || { bal: 0, nonce: 0, txs: 0 }, pend = mempool.filter((m) => m.from === a).length; return { address: a, balance: ac.bal, nonce: ac.nonce + pend, txs: ac.txs, pubKnown: !!ac.pub, vault: !!S.vaults[a] }; },
+  shor_getAccount: ([a]) => { const ac = S.accounts[a] || { bal: 0, nonce: 0, txs: 0 }, pend = queued().filter((m) => m.from === a).length; return { address: a, balance: ac.bal, nonce: ac.nonce + pend, txs: ac.txs, pubKnown: !!ac.pub, vault: !!S.vaults[a] }; },
   shor_getTransaction: ([h]) => { const b = S.blocks.find((x) => x.height === S.txIndex[h]); const t = b && b.txList.find((x) => x.hash === h); return t ? { ...t, block: b.height, blockHash: b.hash, time: b.time } : null; },
   shor_sendTransaction: ([t]) => { t = { ...t, fee: FEE }; const err = checkTx(t); if (err) throw { code: -32000, message: err }; mempool.push(t); return { hash: txHash(t), verified: 'ML-DSA-44' }; },
   shor_requestFaucet: ([a]) => { if (!ADDR_RE.test(a || '')) throw { code: -32602, message: 'bad address' }; const last = S.faucet[a] || 0;
@@ -393,7 +407,7 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
 const body = (req, max = 2e5) => new Promise((ok) => { let d = ''; req.on('data', (c) => { d += c; if (d.length > max) req.destroy(); }); req.on('end', () => { try { ok(JSON.parse(d || '{}')); } catch { ok({}); } }); });
 function stats() {
   const last = S.blocks.slice(-30); const span = last.length > 1 ? (last[last.length - 1].time - last[0].time) / 1000 : 1;
-  return { chain: CHAIN_ID, height: S.height, totalTx: S.totalTx, accounts: Object.keys(S.accounts).length, sigsVerified: S.sigsVerified, mempool: mempool.length,
+  return { chain: CHAIN_ID, height: S.height, totalTx: S.totalTx, accounts: Object.keys(S.accounts).length, sigsVerified: S.sigsVerified, mempool: mempool.length, hybridWallets: Object.keys(S.locks).length,
     tps: +(last.reduce((s, b) => s + b.txCount, 0) / span).toFixed(2), slotMs: SLOT_MS, validators: S.validators.map(coreVal), community: S.community.map(pubVal), economics: { stake: STAKE, blockReward: BLOCK_REWARD, attestReward: ATT_REWARD, fee: FEE, signWindowMs: SIGN_WINDOW_MS },
     layer: 3, settlesTo: 'Elysium', settlement: (({ contract, deployed, posting, sealed, posted, settledHeight, batchBlocks, open, lastPostedAt, l2 }) => ({ contract, deployed, posting, sealed, posted, settledHeight, batchBlocks, open, lastPostedAt, l2ChainId: l2.chainId }))(settle.view(0)),
     alg: { blocks: 'ML-DSA-65', blocksHashBased: HASH_ALG, tx: 'ML-DSA-44', hash: 'SHA3-256' }, sizes: { ed25519Sig: 64, mldsa44Sig: 2420, mldsa65Sig: 3309, mldsa44Pub: 1312, slhdsa128sSig: HASH_SIG_BYTES, slhdsa128sPub: 32 }, mint: SHOR_MINT };
@@ -410,9 +424,17 @@ http.createServer(async (req, res) => {
     if (p.startsWith('/api/block/')) { const k = p.slice(11); const b = S.blocks.find((x) => String(x.height) === k || x.hash === k); return b ? send(res, 200, b) : send(res, 404, { error: 'not found' }); }
     if (p.startsWith('/api/tx/') && req.method === 'GET') { const h = p.slice(8), b = S.blocks.find((x) => x.height === S.txIndex[h]); const t = b && b.txList.find((x) => x.hash === h);
       return t ? send(res, 200, { ...t, block: b.height, blockHash: b.hash, time: b.time }) : send(res, 404, { error: 'not found' }); }
-    if (p.startsWith('/api/account/')) { const a = p.slice(13); const ac = S.accounts[a] || { bal: 0, nonce: 0, txs: 0 }; const pend = mempool.filter((m) => m.from === a).length;
+    if (p.startsWith('/api/account/')) { const a = p.slice(13); const ac = S.accounts[a] || { bal: 0, nonce: 0, txs: 0 }; const pend = queued().filter((m) => m.from === a).length;
       const recent = []; for (let i = S.blocks.length - 1; i >= 0 && recent.length < 25; i--) for (const t of S.blocks[i].txList || []) if (t.from === a || t.to === a) recent.push({ ...t, block: S.blocks[i].height, time: S.blocks[i].time });
-      return send(res, 200, { address: a, balance: ac.bal, nonce: ac.nonce + pend, pubKnown: !!ac.pub, txs: ac.txs, recent }); }
+      return send(res, 200, { address: a, balance: ac.bal, nonce: ac.nonce + pend, pubKnown: !!ac.pub, txs: ac.txs, hybrid: S.locks[a] || null, recent }); }
+    if (p === '/api/lock' && req.method === 'POST') { const o = await body(req);
+      if (!/^shor1[0-9a-f]{40}$/.test(o.from || '') || !/^[0-9a-f]{2624}$/.test(o.pub || '') || addrOf(o.pub) !== o.from) return send(res, 400, { error: 'pubkey must be the ML-DSA-44 key for from' });
+      if (!/^[0-9a-f]{64}$/.test(o.pub2 || '')) return send(res, 400, { error: 'hybrid key must be an SLH-DSA-SHA2-128s public key (32 bytes)' });
+      if (S.locks[o.from]) return send(res, 400, { error: 'this account is already hybrid-locked' });
+      const msg = lockBody(o.from, o.pub2);
+      if (!/^[0-9a-f]{4840}$/.test(o.sig || '') || !verify(msg, o.pub, o.sig, 'ML-DSA-44')) return send(res, 400, { error: 'invalid ML-DSA signature' });
+      if (!/^[0-9a-f]{15712}$/.test(o.sig2 || '') || !verify2(msg, o.pub2, o.sig2)) return send(res, 400, { error: 'invalid SLH-DSA signature' });
+      S.sigsVerified += 2; S.locks[o.from] = o.pub2; dirty = true; return send(res, 200, { ok: true, address: o.from, hybrid: o.pub2, alg: HASH_ALG }); }
     if (p === '/api/faucet' && req.method === 'POST') { const { address } = await body(req);
       if (!/^shor1[0-9a-f]{40}$/.test(address || '')) return send(res, 400, { error: 'bad address' });
       const last = S.faucet[address] || 0; if (Date.now() - last < FAUCET_COOLDOWN) return send(res, 429, { error: 'faucet cooldown', retryIn: Math.ceil((FAUCET_COOLDOWN - (Date.now() - last)) / 60000) + ' min' });

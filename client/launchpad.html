@@ -74,8 +74,10 @@ const esc = (s) => String(s ?? '').replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>'
 const n = (x, d = 2) => (+x).toLocaleString(undefined, { maximumFractionDigits: d }), big = (x) => x >= 1e6 ? (x / 1e6).toFixed(2) + 'M' : x >= 1e3 ? (x / 1e3).toFixed(1) + 'K' : (+x).toFixed(x < 10 ? 2 : 0);
 const px = (p) => p < 1e-4 ? p.toExponential(3) : p.toFixed(6);
 let W = null; try { const s = localStorage.getItem('shor_seed'); if (s) { const k = ml_dsa44.keygen(unhex(s)); const pub = hex(k.publicKey); W = { sk: k.secretKey, pub, addr: 'shor1' + hex(sha3_256(unhex(pub))).slice(0, 40) }; } } catch {}
-const sign = (m) => hex(ml_dsa44.sign(W.sk, enc(m)));
-const post = async (u, b) => { const r = await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }); return r.json(); };
+const signed = []; const sign = (m) => { signed.push(m); return hex(ml_dsa44.sign(W.sk, enc(m))); };
+let H = null; if (W) import('/hybrid.js').then((x) => x.hybridFor(W.addr)).then((h) => (H = h));
+const two = (b) => { const ms = signed.splice(0); if (H && ms.length && b && b.sig) { b.pub2 = H.pub2; b.sig2 = H.sign2(ms[0]); if (b.asig && ms[1]) b.asig2 = H.sign2(ms[1]); } return b; };
+const post = async (u, b) => { const r = await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(two(b)) }); return r.json(); };
 let F = 'all', P = null, CUR = null, SIDE = 'buy', TYPE = 'meme', IMG = null, VER = null;
 // ---------- board ----------
 async function load() { const d = await (await fetch(`/api/launchpad?f=${F}&sort=${$('sort').value}`)).json(); P = d.stats.params; const s = d.stats;

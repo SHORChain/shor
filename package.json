@@ -10,7 +10,7 @@
   "scripts": {
     "start": "node server/index.js",
     "dev": "node _dev/dev.mjs",
-    "test": "node test/settle.test.cjs && node test/e2e-launchpad.cjs && node test/e2e-hybrid.cjs",
+    "test": "node test/settle.test.cjs && node test/e2e-launchpad.cjs && node test/e2e-hybrid.cjs && node test/e2e-hybrid-wallets.cjs",
     "test:settle": "node test/e2e-settle.mjs",
     "test:contracts": "cd contracts && forge test"
   },

@@ -44,8 +44,10 @@ const $ = (i) => document.getElementById(i), hex = (u) => [...u].map((b) => b.to
 const canon = (o) => JSON.stringify(o, Object.keys(o).sort()), enc = (s) => new TextEncoder().encode(s), CH = 'shor-l3-1', FEE = 0.001;
 const esc = (s) => String(s).replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c])), n = (x) => (+x).toLocaleString(undefined, { maximumFractionDigits: 3 });
 let W = null; try { const s = localStorage.getItem('shor_seed'); if (s) { const k = ml_dsa44.keygen(unhex(s)); const pub = hex(k.publicKey); W = { sk: k.secretKey, pub, addr: 'shor1' + hex(sha3_256(unhex(pub))).slice(0, 40) }; } } catch {}
-const sign = (m) => hex(ml_dsa44.sign(W.sk, enc(m)));
-const post = async (u, b) => (await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) })).json();
+const signed = []; const sign = (m) => { signed.push(m); return hex(ml_dsa44.sign(W.sk, enc(m))); };
+let H = null; if (W) import('/hybrid.js').then((x) => x.hybridFor(W.addr)).then((h) => (H = h));
+const two = (b) => { const ms = signed.splice(0); if (H && ms.length && b && b.sig) { b.pub2 = H.pub2; b.sig2 = H.sign2(ms[0]); if (b.asig && ms[1]) b.asig2 = H.sign2(ms[1]); } return b; };
+const post = async (u, b) => (await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(two(b)) })).json();
 const say = (h, c = '') => { $('msg').innerHTML = `<span class="${c}">${h}</span>`; };
 $('me').textContent = W ? W.addr : 'No wallet in this browser yet.';
 if (!W) { $('mk').textContent = 'Create a wallet first'; $('mk').onclick = () => location.href = '/wallet'; }
