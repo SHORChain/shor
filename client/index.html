@@ -1,0 +1,168 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SHOR Chain · the quantum-resistant layer 3 on Elysium</title>
+<meta name="description" content="SHOR Chain is a quantum-resistant layer 3 that settles to Elysium, Hyperliquid's layer 2. Every block and transaction is signed with ML-DSA (FIPS 204), and every batch is committed on Elysium.">
+<meta property="og:title" content="SHOR Chain · the quantum-resistant layer 3 on Elysium"><meta property="og:description" content="Lattice signatures on every block and transaction. Every batch committed on Elysium."><meta property="og:image" content="https://shorchain.org/og.png"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/shor.css">
+<style>
+/* hero: the three layers, drawn live */
+#top{position:relative;height:100vh;min-height:640px;overflow:hidden;border-bottom:1px solid var(--line)}
+#stack{position:absolute;inset:0;width:100%;height:100%}
+.hh{position:absolute;left:max(24px,3.4vw);bottom:clamp(28px,6vh,64px);max-width:min(760px,62%)}
+.hh h1{font-size:clamp(44px,6.4vw,104px);line-height:.92;letter-spacing:-.05em}
+.hh p{color:var(--fog);font-size:clamp(15px,1.25vw,19px);line-height:1.55;margin-top:20px;max-width:520px}
+.hh .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:26px}
+.side{position:absolute;right:max(20px,2.6vw);bottom:clamp(28px,6vh,64px);width:230px;display:grid;gap:8px}
+.side div{padding:13px 16px;border:1px solid var(--line);border-radius:14px;background:rgba(11,22,20,.72);backdrop-filter:blur(8px)}
+.side span{display:block;font:400 10px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--fog)}.side b{display:block;font:600 26px var(--display);letter-spacing:-.03em;margin-top:3px;font-variant-numeric:tabular-nums}
+section.s{padding:clamp(70px,9vw,130px) 0;border-bottom:1px solid var(--line)}
+.sh{display:grid;grid-template-columns:120px 1fr;gap:24px;align-items:start}
+.num{font:300 clamp(54px,6vw,96px)/.8 var(--display);color:var(--iron);letter-spacing:-.06em}
+.sh h2{font-size:clamp(34px,4.4vw,68px);line-height:.98}.sh .lead{color:var(--fog);font-size:18px;line-height:1.6;margin-top:18px;max-width:680px}.sh .lead b{color:var(--ice);font-weight:500}
+.body{margin:44px 0 0 144px}
+.reveal{opacity:0;transform:translateY(18px);transition:opacity .6s ease,transform .6s ease}.reveal.in{opacity:1;transform:none}
+/* 01 two columns of facts */
+.vs{display:grid;grid-template-columns:1fr 1fr;gap:12px}.vs .card{padding:26px 28px}.vs h3{font-size:26px}.vs .q{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--line);font-size:14.5px}.vs .q:last-child{border:0}.vs .q span:first-child{color:var(--fog)}.vs .q span:last-child{font:400 12.5px var(--mono);text-align:right}
+.vs .old .q span:last-child{color:var(--bad)}.vs .new{border-color:var(--line2)}.vs .new .q span:last-child{color:var(--silver)}
+/* 02 the stack as rows */
+.layer{display:grid;grid-template-columns:90px 260px 1fr;gap:26px;align-items:center;padding:26px 28px;margin-bottom:10px}.layer .l{font:300 54px/1 var(--display);color:var(--steel);letter-spacing:-.05em}.layer h3{font-size:28px}.layer .cap{margin-top:6px}.layer p{color:var(--fog);font-size:15px;line-height:1.6}
+.layer.me{border-color:var(--silver);background:linear-gradient(90deg,rgba(151,252,228,.1),var(--carbon) 60%)}.layer.me .l{color:var(--silver)}
+.arrow{font:400 11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--steel);padding:2px 0 12px 118px}
+/* 03 batches */
+.bt{padding:6px 0}.bt .r{display:grid;grid-template-columns:90px 1fr 1fr auto;gap:18px;align-items:center;padding:16px 24px;border-bottom:1px solid var(--line);font:400 13px var(--mono)}.bt .r:last-child{border:0}.bt .r b{font:600 20px var(--display);letter-spacing:-.02em}.bt .tr{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--fog)}
+.tag{display:inline-block;font:500 10.5px var(--mono);letter-spacing:.1em;text-transform:uppercase;border-radius:99px;padding:5px 11px;border:1px solid var(--line2);color:var(--silver);white-space:nowrap}.tag.on{background:var(--silver);border-color:var(--silver);color:var(--void)}
+/* 04 apps */
+.apps{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.app{padding:22px;min-height:190px;display:flex;flex-direction:column;justify-content:space-between;transition:border-color .2s,transform .2s}.app:hover{border-color:var(--silver);transform:translateY(-3px)}.app h4{font-size:22px}.app p{color:var(--fog);font-size:13.5px;line-height:1.55;margin-top:8px}.app .go{font:400 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--silver);margin-top:16px}
+/* 05 chain */
+.live{display:grid;grid-template-columns:1fr 1.2fr;gap:12px}.nums{display:grid;grid-template-columns:1fr 1fr;gap:10px}.nums .card{padding:20px 22px}.nums span{font:400 10px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--fog)}.nums b{display:block;font:600 34px var(--display);letter-spacing:-.03em;margin-top:6px;font-variant-numeric:tabular-nums}
+.blk{display:grid;grid-template-columns:86px 1fr auto;gap:14px;padding:13px 22px;border-bottom:1px solid var(--line);font:400 12.5px var(--mono);align-items:center}.blk:last-child{border:0}.blk:hover{background:var(--graphite)}.blk .h{color:var(--silver)}.blk .x{color:var(--steel);font-size:11.5px}.blk.new{animation:fl 1.4s}
+/* 06 roadmap */
+.rm{display:grid;gap:0}.rm>div{display:grid;grid-template-columns:150px 1fr;gap:24px;padding:22px 0;border-bottom:1px solid var(--line)}.rm>div:last-child{border:0}.rm h4{font-size:22px}.rm p{color:var(--fog);font-size:15px;line-height:1.6;margin-top:6px;max-width:680px}.rm a{color:var(--silver)}
+/* 07 faq */
+.faq>div{padding:24px 0;border-bottom:1px solid var(--line)}.faq>div:last-child{border:0}.faq h5{font:600 21px/1.3 var(--display);letter-spacing:-.02em}.faq p{color:var(--fog);font-size:15px;line-height:1.7;margin-top:10px;max-width:780px}.faq a{color:var(--silver)}
+.end{padding:clamp(80px,10vw,150px) 0 20px}.end h2{font-size:clamp(46px,7.4vw,124px);line-height:.9;letter-spacing:-.05em}.end .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:30px;align-items:center}
+.ca{display:inline-flex;align-items:center;gap:10px;border:1px solid var(--line2);padding:11px 16px;border-radius:99px;cursor:pointer;font:400 12px var(--mono);max-width:100%}.ca code{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:1080px){.side{display:none}.hh{max-width:none;right:20px}}
+@media(max-width:900px){.sh{grid-template-columns:1fr;gap:6px}.body{margin-left:0}.vs,.live,.apps{grid-template-columns:1fr}.apps{grid-template-columns:1fr 1fr}.layer{grid-template-columns:1fr;gap:10px}.arrow{padding-left:28px}.bt .r{grid-template-columns:70px 1fr auto}.bt .r .tr+.tr{display:none}.rm>div{grid-template-columns:1fr;gap:6px}#top{height:auto;min-height:100svh}}
+</style></head><body>
+<section id="top"><canvas id="stack"></canvas>
+  <div class="side"><div><span>layer 3 height</span><b id="s_h">—</b></div><div><span>settled on elysium</span><b id="s_set">—</b></div><div><span>lattice signatures verified</span><b id="s_sig">—</b></div></div>
+  <div class="hh"><span class="kick">quantum-resistant layer 3 · on elysium</span><h1 style="margin-top:14px">Three layers up.<br><span class="g">Nothing to break.</span></h1>
+  <p>SHOR Chain runs on top of Elysium, Hyperliquid's layer 2. Every block and every transaction is signed with lattice signatures a quantum computer cannot forge, and every batch of blocks is written to Elysium.</p>
+  <div class="row"><a class="btn pri" href="/wallet">Open the wallet</a><a class="btn" href="/settlement">See it settle</a></div></div>
+</section>
+
+<section class="s" id="why"><div class="wrap">
+  <div class="sh reveal"><span class="num">01</span><div><h2>One kind of signature<br>holds everything up.</h2><p class="lead">Bitcoin, Ethereum, Solana, Hyperliquid and Elysium all sign with elliptic curves. Shor's algorithm solves that maths on a large enough quantum computer, and once a public key has appeared on chain it can be copied today and attacked later. <b>SHOR Chain is named after the problem and built to be outside it.</b></p></div></div>
+  <div class="body vs reveal">
+    <div class="card old"><span class="cap">elliptic-curve chains</span><h3 style="margin:8px 0 12px">Sign with a curve</h3><div class="q"><span>signature</span><span>ECDSA · Ed25519</span></div><div class="q"><span>size</span><span>64 to 65 bytes</span></div><div class="q"><span>against Shor's algorithm</span><span>private key can be derived</span></div><div class="q"><span>way out</span><span>hard fork, every key moved</span></div></div>
+    <div class="card new"><span class="cap">shor chain</span><h3 style="margin:8px 0 12px">Sign with a lattice</h3><div class="q"><span>signature</span><span>ML-DSA · NIST FIPS 204</span></div><div class="q"><span>size</span><span>2,420 to 3,309 bytes</span></div><div class="q"><span>against Shor's algorithm</span><span>no known quantum attack</span></div><div class="q"><span>way out</span><span>none needed, from block one</span></div></div>
+  </div>
+</div></section>
+
+<section class="s" id="layers"><div class="wrap">
+  <div class="sh reveal"><span class="num">02</span><div><h2>Where it sits.</h2><p class="lead">A layer 3 is a chain that keeps its record on a layer 2 instead of running alone. SHOR Chain produces its own blocks every four seconds and writes a commitment to them on Elysium, which settles to Hyperliquid in turn.</p></div></div>
+  <div class="body reveal">
+    <div class="card layer me"><span class="l">L3</span><div><h3>SHOR Chain</h3><div class="cap">this chain</div></div><p>Blocks, validator votes and transactions signed with ML-DSA and hashed with SHA3-256. Wallet keys are made in your browser and never leave it.</p></div>
+    <div class="arrow">↓ one commitment per batch of blocks</div>
+    <div class="card layer"><span class="l">L2</span><div><h3>Elysium</h3><div class="cap">chain 99901 · settlement</div></div><p>Holds the ShorSettlement contract. Each batch adds two roots to an append-only chain of batches that nobody, the sequencer included, can rewrite.</p></div>
+    <div class="arrow">↓ elysium's own settlement</div>
+    <div class="card layer"><span class="l">L1</span><div><h3>Hyperliquid</h3><div class="cap">base layer</div></div><p>The chain Elysium is built on. SHOR Chain never talks to it directly.</p></div>
+  </div>
+</div></section>
+
+<section class="s" id="settle"><div class="wrap">
+  <div class="sh reveal"><span class="num">03</span><div><h2>Check it,<br>don't trust it.</h2><p class="lead">For every batch the contract stores a Merkle root of the block hashes and a root of every account balance. <b>The settlement page rebuilds a batch in your browser and compares it with what Elysium holds</b>, reading Elysium directly.</p></div></div>
+  <div class="body reveal"><div class="card bt" id="bt"></div><div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap;align-items:center"><a class="btn pri" href="/settlement">Verify a batch</a><span class="cap" id="bstate"></span></div></div>
+</div></section>
+
+<section class="s" id="apps"><div class="wrap">
+  <div class="sh reveal"><span class="num">04</span><div><h2>Already running on it.</h2><p class="lead">Everything below is live on the chain right now, and every action in it is a lattice-signed transaction.</p></div></div>
+  <div class="body apps reveal">
+    <a class="card app" href="/wallet"><div><h4>Wallet</h4><p>ML-DSA-44 keys made in your browser. Faucet, send, receive.</p></div><span class="go">open ↗</span></a>
+    <a class="card app" href="/explorer"><div><h4>Explorer</h4><p>Every block, signature and transaction, with sizes.</p></div><span class="go">open ↗</span></a>
+    <a class="card app" href="/dex"><div><h4>DEX</h4><p>A constant-product pool for tSHOR and tUSD. Swaps settle in blocks.</p></div><span class="go">trade ↗</span></a>
+    <a class="card app" href="/launchpad"><div><h4>Launchpad</h4><p>Launch a token on a bonding curve. Tech tokens prove a GitHub repo.</p></div><span class="go">launch ↗</span></a>
+    <a class="card app" href="/vault"><div><h4>Vaults</h4><p>k-of-n multisig where every approval is a lattice signature.</p></div><span class="go">open ↗</span></a>
+    <a class="card app" href="/node"><div><h4>Run a node</h4><p>Stake and attest from a script or a browser tab. Earn per block.</p></div><span class="go">start ↗</span></a>
+    <a class="card app" href="/rpc"><div><h4>Build</h4><p>Public JSON-RPC, a one-file SDK and a live playground.</p></div><span class="go">docs ↗</span></a>
+    <a class="card app" href="/settlement"><div><h4>Settlement</h4><p>Every batch on Elysium, verifiable from this page.</p></div><span class="go">verify ↗</span></a>
+  </div>
+</div></section>
+
+<section class="s" id="live"><div class="wrap">
+  <div class="sh reveal"><span class="num">05</span><div><h2>The chain, right now.</h2><p class="lead">Validators take turns proposing. A block is final when its proposer and at least two others have signed its hash with ML-DSA-65, and each signature is checked before the block is accepted.</p></div></div>
+  <div class="body live reveal"><div class="nums"><div class="card"><span>blocks</span><b id="n_h">—</b></div><div class="card"><span>transactions</span><b id="n_tx">—</b></div><div class="card"><span>accounts</span><b id="n_ac">—</b></div><div class="card"><span>validators</span><b id="n_v">—</b></div></div><div class="card" id="blocks" style="overflow:hidden"></div></div>
+</div></section>
+
+<section class="s" id="roadmap"><div class="wrap">
+  <div class="sh reveal"><span class="num">06</span><div><h2>What is done,<br>what is next.</h2></div></div>
+  <div class="body rm reveal">
+    <div><span class="tag on">live</span><div><h4>The layer 3</h4><p>Lattice-signed blocks every four seconds, an open validator set, a browser wallet and an explorer.</p></div></div>
+    <div><span class="tag on">live</span><div><h4>Apps</h4><p><a href="/dex">DEX</a>, <a href="/launchpad">launchpad</a>, <a href="/vault">vaults</a>, a public <a href="/rpc">RPC</a> and SDK.</p></div></div>
+    <div><span class="tag" id="rm3t">now</span><div><h4>Settlement on Elysium</h4><p id="rm3">Batches are sealed with their roots and posted to the ShorSettlement contract on Elysium.</p></div></div>
+    <div><span class="tag">now</span><div><h4>$SHOR</h4><p>The token launches and funds the work below.</p></div></div>
+    <div><span class="tag">next</span><div><h4>Proofs</h4><p>Account proofs against the state root on Elysium, so a balance can be checked without trusting any node. A bridge follows only once withdrawals can be proven on Elysium, never on the sequencer's word.</p></div></div>
+  </div>
+</div></section>
+
+<section class="s" id="faq"><div class="wrap">
+  <div class="sh reveal"><span class="num">07</span><div><h2>Questions.</h2></div></div>
+  <div class="body faq reveal">
+    <div><h5>What makes it a layer 3?</h5><p>It produces its own blocks and keeps its record on a layer 2. Every batch of SHOR blocks is committed to the ShorSettlement contract on Elysium (chain 99901), and Elysium settles to Hyperliquid. The contract checks that batches arrive in order with no gaps or overlaps and chains each one to the one before, so history on Elysium cannot be rewritten.</p></div>
+    <div><h5>What exactly is written to Elysium?</h5><p>Per batch: the first and last block height, a SHA3-256 Merkle root of the block hashes in that range, and a SHA3-256 Merkle root of every account (address, tSHOR, tUSD, nonce) after the last block. The contract adds a running hash over all batches. It stores no funds.</p></div>
+    <div><h5>Does Elysium verify the lattice signatures?</h5><p>No. ML-DSA signatures are checked by every SHOR node before a transaction or block is accepted, and you can check them yourself in the <a href="/explorer">explorer</a>. Elysium records the result. What Elysium guarantees is that the record cannot be changed afterwards and that everyone sees the same one.</p></div>
+    <div><h5>Is there a bridge?</h5><p>Not yet. The settlement contract is a record, not a vault: it cannot hold or move anyone's funds. A bridge is planned only for when withdrawals can be proven against the state root on Elysium.</p></div>
+    <div><h5>Where are my keys?</h5><p>In your browser. The wallet makes an ML-DSA-44 keypair on your device and keeps the secret there. Transactions are signed locally and only the signature and public key are sent.</p></div>
+    <div><h5>What are tSHOR and $SHOR?</h5><p>tSHOR is the coin of the network today: it pays fees, stakes validators and trades in the apps. Claim it from the faucet in the <a href="/wallet">wallet</a>. $SHOR is the project's token; its contract address appears on this page when it launches.</p></div>
+    <div><h5>Can I run a validator?</h5><p>Yes. Stake 500 tSHOR and sign block headers with the single-file node or from a browser tab at <a href="/node">/node</a>. Rewards are 2 tSHOR plus fees per proposed block and 0.25 tSHOR per attestation.</p></div>
+  </div>
+</div></section>
+
+<section class="end"><div class="wrap"><h2>Be early to<br><span class="g">what holds.</span></h2><div class="row"><a class="btn pri" href="/wallet">Open the wallet</a><a class="btn" href="/docs">Read the docs</a><div class="ca" id="ca"></div></div></div></section>
+
+<script src="/common.js"></script>
+<script>
+const $ = (i) => document.getElementById(i), n = (x) => (+x || 0).toLocaleString();
+chrome('/');
+const io = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && e.target.classList.add('in')), { threshold: 0.1 }); document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
+
+// hero: three plates. The top one fills with one tile per block in the open batch; a sealed batch drops to the Elysium plate.
+const cv = $('stack'), g = cv.getContext('2d'); let W, H, dpr = Math.min(2, devicePixelRatio || 1), ST = { open: 0, of: 75, sealed: 0, posted: 0 }, drops = [], marks = [], lastSealed = null;
+const fit = () => { W = cv.offsetWidth; H = cv.offsetHeight; cv.width = W * dpr; cv.height = H * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0); }; fit(); addEventListener('resize', fit);
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function plate(cx, cy, hw, hh, th, top, side, edge) { // an isometric slab: top rhombus plus two visible sides
+  g.beginPath(); g.moveTo(cx - hw, cy); g.lineTo(cx, cy + hh); g.lineTo(cx, cy + hh + th); g.lineTo(cx - hw, cy + th); g.closePath(); g.fillStyle = side[0]; g.fill();
+  g.beginPath(); g.moveTo(cx + hw, cy); g.lineTo(cx, cy + hh); g.lineTo(cx, cy + hh + th); g.lineTo(cx + hw, cy + th); g.closePath(); g.fillStyle = side[1]; g.fill();
+  g.beginPath(); g.moveTo(cx, cy - hh); g.lineTo(cx + hw, cy); g.lineTo(cx, cy + hh); g.lineTo(cx - hw, cy); g.closePath(); g.fillStyle = top; g.fill(); g.strokeStyle = edge; g.lineWidth = 1.2; g.stroke(); }
+const iso = (cx, cy, hw, hh, u, v) => [cx + (u - v) * hw, cy + (u + v - 1) * hh]; // u,v in 0..1 across the top face
+(function draw(now) { g.clearRect(0, 0, W, H); const t = now / 1000, wide = W > 900;
+  const cx = wide ? W * 0.63 : W * 0.5, hw = Math.min(W * (wide ? 0.27 : 0.42), H * 0.46), hh = hw * 0.5, th = hw * 0.07, gap = hw * 0.46, cy0 = (wide ? H * 0.44 : H * 0.3);
+  const L = [{ y: cy0 + gap, n: 'L1 · HYPERLIQUID' }, { y: cy0, n: 'L2 · ELYSIUM' }, { y: cy0 - gap, n: 'L3 · SHOR CHAIN' }];
+  // base layers
+  plate(cx, L[0].y, hw, hh, th, '#0a1513', ['#08110f', '#060d0b'], 'rgba(151,252,228,.16)');
+  plate(cx, L[1].y, hw, hh, th, '#0d1b18', ['#0a1614', '#081210'], 'rgba(151,252,228,.3)');
+  // batch marks on the Elysium plate
+  const cols = 8; marks.forEach((m, i) => { const [x, y] = iso(cx, L[1].y, hw, hh, 0.14 + (i % cols) * 0.1, 0.2 + Math.floor(i / cols) * 0.14), a = Math.min(1, (now - m.t) / 600); g.fillStyle = m.posted ? `rgba(151,252,228,${0.85 * a})` : `rgba(151,252,228,${0.3 * a})`; g.beginPath(); g.ellipse(x, y, hw * 0.022, hw * 0.011, 0, 0, 7); g.fill(); if (a < 1) { g.strokeStyle = `rgba(151,252,228,${1 - a})`; g.beginPath(); g.ellipse(x, y, hw * 0.022 * (1 + a * 5), hw * 0.011 * (1 + a * 5), 0, 0, 7); g.stroke(); } });
+  // falling batches
+  drops = drops.filter((d) => now - d.t < 900); for (const d of drops) { const k = (now - d.t) / 900, e = k * k, y = L[2].y + (L[1].y - L[2].y) * e; g.fillStyle = '#97fce4'; g.shadowColor = '#97fce4'; g.shadowBlur = 24; g.beginPath(); g.ellipse(cx, y, hw * 0.035, hw * 0.035, 0, 0, 7); g.fill(); g.shadowBlur = 0; g.strokeStyle = 'rgba(151,252,228,.35)'; g.beginPath(); g.moveTo(cx, L[2].y); g.lineTo(cx, y); g.stroke(); }
+  // the layer 3 plate, floating a little
+  const bob = still ? 0 : Math.sin(t * 0.9) * hw * 0.012, y3 = L[2].y + bob;
+  plate(cx, y3, hw, hh, th, '#10241f', ['#0c1b18', '#0a1513'], '#97fce4');
+  // one tile per block in the open batch
+  const side = Math.ceil(Math.sqrt(ST.of)), cell = 0.8 / side; for (let i = 0; i < ST.of; i++) { const u = 0.1 + (i % side) * cell, v = 0.1 + Math.floor(i / side) * cell, on = i < ST.open, c = [iso(cx, y3, hw, hh, u + cell * 0.08, v + cell * 0.08), iso(cx, y3, hw, hh, u + cell * 0.92, v + cell * 0.08), iso(cx, y3, hw, hh, u + cell * 0.92, v + cell * 0.92), iso(cx, y3, hw, hh, u + cell * 0.08, v + cell * 0.92)];
+    g.beginPath(); c.forEach(([x, y], k) => (k ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fillStyle = on ? (i === ST.open - 1 ? '#d9fff5' : 'rgba(151,252,228,.78)') : 'rgba(151,252,228,.05)'; g.fill(); }
+  // labels
+  g.font = '400 11px "IBM Plex Mono", monospace'; g.textAlign = 'right'; L.forEach((l, i) => { g.fillStyle = i === 2 ? '#97fce4' : '#4d6a63'; g.fillText(l.n, Math.min(W - 14, cx + hw), (i === 2 ? y3 : l.y) + th + 20); });
+  if (!still) requestAnimationFrame(draw); else setTimeout(() => requestAnimationFrame(draw), 1500); })(performance.now());
+
+async function load() { try { const [s, v, bs] = await Promise.all([fetch('/api/stats').then((r) => r.json()), fetch('/api/settlement?n=40').then((r) => r.json()), fetch('/api/blocks?n=6').then((r) => r.json())]);
+  $('s_h').textContent = $('n_h').textContent = n(s.height); $('s_set').textContent = v.posted ? n(v.settledHeight) : 'pending'; $('s_sig').textContent = n(s.sigsVerified); $('n_tx').textContent = n(s.totalTx); $('n_ac').textContent = n(s.accounts); $('n_v').textContent = n(s.validators.length + s.community.length);
+  ST.open = v.open.blocks; ST.of = v.open.of; if (lastSealed != null && v.sealed > lastSealed) drops.push({ t: performance.now() }); lastSealed = v.sealed;
+  const list = v.batches.slice().reverse().slice(-24); if (list.length !== marks.length || list.some((b, i) => marks[i] && marks[i].posted !== (b.status === 'posted'))) marks = list.map((b, i) => ({ t: marks[i] ? marks[i].t : performance.now(), posted: b.status === 'posted' }));
+  $('bt').innerHTML = v.batches.slice(0, 4).map((b) => `<div class="r"><b>#${b.index}</b><span>blocks ${n(b.from)} to ${n(b.to)}</span><span class="tr">${b.blocksRoot}</span><span class="tag ${b.status === 'posted' ? 'on' : ''}">${b.status}</span></div>`).join('') || `<div class="r" style="grid-template-columns:1fr"><span>The first batch is being filled: ${v.open.blocks} of ${v.open.of} blocks.</span></div>`;
+  $('bstate').textContent = v.posting ? `${n(v.posted)} batches posted to Elysium` : v.deployed ? 'contract deployed · this node is read only' : 'batches sealed · contract deployment pending';
+  $('rm3t').textContent = v.posted ? 'live' : 'now'; $('rm3t').className = 'tag' + (v.posted ? ' on' : ''); $('rm3').innerHTML = v.posted ? `${n(v.posted)} batches posted so far, up to block ${n(v.settledHeight)}. <a href="/settlement">Verify one ↗</a>` : 'Batches are sealed with their roots today. The ShorSettlement contract is tested and ready; batches post to Elysium from the moment it is deployed.';
+  $('blocks').innerHTML = bs.map((b) => `<a href="/explorer/block/${b.height}" class="blk"><span class="h">#${n(b.height)}</span><span><span class="mono-trunc" style="max-width:190px">${b.hash}</span><br><span class="x">${b.proposerName} · ${b.txCount} tx · ${b.sigs} lattice sigs</span></span><span class="x">${ago(b.time)}</span></a>`).join('');
+  const ca = $('ca'); ca.innerHTML = `<span class="cap">$SHOR</span><code>${s.mint || 'contract address at launch'}</code>`; ca.onclick = () => s.mint && copy(s.mint); } catch (e) {} }
+load(); setInterval(load, 4000);
+</script></body></html>

@@ -1,0 +1,96 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QuantumDEX</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/shor.css">
+<meta property="og:title" content="QuantumDEX: the first post-quantum DEX"><meta property="og:description" content="Swap and provide liquidity on SHOR testnet. Every swap signed with ML-DSA in your browser.">
+<style>
+.top2{text-align:center;padding:46px 0 0}.top2 h1{font-size:clamp(34px,5vw,56px);letter-spacing:-.04em;line-height:1.05;margin-top:10px}.top2 p{color:var(--mu);font-size:16px;margin-top:10px}
+.lay{display:grid;grid-template-columns:1fr 470px;gap:22px;margin-top:34px;align-items:start}
+.sw{border-radius:24px;padding:10px;background:#0b1513;border:1px solid rgba(151,252,228,.18);box-shadow:0 0 120px rgba(151,252,228,.1)}
+.ct{display:flex;align-items:center;padding:8px 10px 12px;gap:6px;font-size:15px}.ct button{background:none;border:0;color:var(--dim);font:inherit;padding:7px 12px;border-radius:12px;cursor:pointer}.ct button.on{color:var(--tx);background:rgba(151,252,228,.1)}
+.pane{background:#0d1917;border-radius:18px;padding:16px 18px;position:relative;border:1px solid transparent}.pane:focus-within{border-color:rgba(151,252,228,.45)}
+.pl{font-size:14px;color:var(--mu)}.amt{width:62%;background:none;border:0;outline:0;color:var(--tx);font-size:36px;font-weight:500;margin-top:6px;font-family:inherit;letter-spacing:-.02em}
+.usd{font-size:13px;color:var(--dim);margin-top:4px}.tok{position:absolute;right:16px;top:40px;height:40px;border-radius:99px;padding:0 14px 0 6px;display:flex;align-items:center;gap:8px;font-weight:600;font-size:17px;background:#1c1c1c;border:1px solid rgba(151,252,228,.2)}
+.tok i{width:28px;height:28px;border-radius:50%;display:block}.bal{position:absolute;right:18px;bottom:12px;font-size:12px;color:var(--dim);cursor:pointer}.bal:hover{color:var(--or2)}
+.flip{position:relative;height:6px}.flip button{position:absolute;left:50%;top:-23px;margin-left:-20px;width:40px;height:40px;border-radius:12px;background:#0d1917;border:4px solid #0b1513;color:var(--or2);font-size:18px;cursor:pointer;z-index:2}
+.go{margin-top:6px;width:100%;height:58px;border-radius:18px;border:0;font-weight:700;font-size:18px;font-family:inherit;background:linear-gradient(92deg,#d9fff5,#97fce4 50%,#6f8f86);color:#07100e;cursor:pointer}.go:disabled{opacity:.45;cursor:default}
+.det{margin:12px 8px 4px;font-size:13px;color:var(--mu);display:grid;gap:7px}.det div{display:flex;justify-content:space-between}.det b{color:var(--tx);font-weight:500}
+#msg{margin:10px 8px 4px;font-family:'IBM Plex Mono';font-size:12.5px;line-height:1.6;min-height:18px;word-break:break-all}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.stats .card{padding:18px}.stats .k{font-family:'IBM Plex Mono';font-size:10.5px;letter-spacing:.14em;color:var(--dim);text-transform:uppercase}.stats .v{font-size:24px;font-weight:700;margin-top:6px}
+.chart{margin-top:12px;padding:18px 20px}.chart svg{width:100%;height:220px;display:block}
+.rows{margin-top:12px;padding:6px 18px}.row{display:grid;grid-template-columns:90px 1fr 1fr 110px;gap:10px;padding:11px 0;border-bottom:1px solid var(--line);font-size:13.5px;font-family:'IBM Plex Mono'}.row:last-child{border:0}
+.lp{display:grid;gap:10px;padding:6px 8px 4px}.lp .pane{padding:14px 16px}.small{font-size:12.5px;color:var(--dim);line-height:1.6;padding:2px 8px}
+@media(max-width:980px){.lay{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}}
+</style></head><body>
+<main class="wrap">
+<section class="top2"><span class="kick">// quantumdex · live on testnet</span><h1>The first <span class="g">post-quantum DEX.</span></h1><p>Every swap is signed with ML-DSA in your browser and verified with FIPS 204 before it touches the pool. tSHOR and tUSD are the testnet assets.</p></section>
+<div class="lay">
+<div>
+ <div class="stats" id="st"></div>
+ <div class="card chart"><div style="display:flex;justify-content:space-between;align-items:baseline"><div><span class="m dim" style="font-size:12px">tSHOR / tUSD</span><div style="font-size:30px;font-weight:700;margin-top:4px" id="px"></div></div><span class="m" id="chg" style="font-size:14px"></span></div><svg id="ch" viewBox="0 0 600 220" preserveAspectRatio="none"></svg></div>
+ <div class="card rows"><div class="m dim" style="font-size:11px;letter-spacing:.14em;padding:10px 0 6px">RECENT ACTIVITY · EVERY ROW IS AN ML-DSA-SIGNED TX</div><div id="sw"></div></div>
+</div>
+<div class="sw">
+ <div class="ct"><button class="on" id="t_s" onclick="tab('s')">Swap</button><button id="t_p" onclick="tab('p')">Pool</button><span style="margin-left:auto" class="m dim" id="who"></span></div>
+ <div id="swap">
+  <div class="pane"><div class="pl">You pay</div><input class="amt" id="in" placeholder="0" inputmode="decimal" autocomplete="off"><div class="usd" id="inU">0.00 tUSD</div><div class="tok" id="tokA"></div><div class="bal" id="balA" onclick="max()"></div></div>
+  <div class="flip"><button onclick="flip()">↓</button></div>
+  <div class="pane"><div class="pl">You receive</div><input class="amt" id="out" placeholder="0" readonly><div class="usd" id="outU">0.00 tUSD</div><div class="tok" id="tokB"></div><div class="bal" id="balB"></div></div>
+  <button class="go" id="go" onclick="swap()">Swap</button>
+  <div class="det" id="det"></div>
+ </div>
+ <div id="pool" style="display:none"><div class="lp">
+  <div class="pane"><div class="pl">Add tSHOR</div><input class="amt" id="lq" placeholder="0" inputmode="decimal"><div class="usd" id="lqU">+ 0 tUSD at pool ratio</div><div class="tok"><i style="background:radial-gradient(circle at 35% 35%,#d9fff5,#6f8f86)"></i>tSHOR</div></div>
+  <button class="go" id="addb" onclick="addLiq()">Add liquidity</button>
+  <div class="small" id="pos"></div>
+  <button class="go" style="background:none;border:1px solid var(--line2);color:var(--tx)" id="remb" onclick="remLiq()">Remove all my liquidity</button>
+  <div class="small">LPs earn the 0.3% fee on every swap, pro rata to their share of the pool.</div></div></div>
+ <div id="msg"></div>
+</div></div>
+</main>
+<script src="/common.js"></script><script type="module">
+import { ml_dsa44 } from 'https://cdn.jsdelivr.net/npm/@noble/post-quantum@0.2.1/ml-dsa.js/+esm';
+import { sha3_256 } from 'https://cdn.jsdelivr.net/npm/@noble/hashes@1.5.0/sha3.js/+esm';
+chrome('/dex');
+const $ = (i) => document.getElementById(i), hex = (u) => [...u].map((b) => b.toString(16).padStart(2, '0')).join(''), unhex = (h) => new Uint8Array(h.match(/../g).map((x) => parseInt(x, 16)));
+const canon = (o) => JSON.stringify(o, Object.keys(o).sort()), FEE = 0.001, BPS = 30;
+const n = (x, d = 4) => (+x).toLocaleString(undefined, { maximumFractionDigits: d }), usd = (x) => (+x).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' tUSD';
+const TOK = { tSHOR: 'radial-gradient(circle at 35% 35%,#d9fff5,#6f8f86)', tUSD: 'radial-gradient(circle at 35% 35%,#8fd3ff,#2b6cff)' };
+let W = null, A = null, D = null, side = 'sell';
+try { const seed = localStorage.getItem('shor_seed'); if (seed) { const k = ml_dsa44.keygen(unhex(seed)); const pub = hex(k.publicKey); W = { sk: k.secretKey, pub, addr: 'shor1' + hex(sha3_256(unhex(pub))).slice(0, 40) }; } } catch {}
+window.tab = (t) => { $('swap').style.display = t === 's' ? '' : 'none'; $('pool').style.display = t === 'p' ? '' : 'none'; $('t_s').className = t === 's' ? 'on' : ''; $('t_p').className = t === 'p' ? 'on' : ''; };
+window.flip = () => { side = side === 'sell' ? 'buy' : 'sell'; $('in').value = ''; draw(); };
+window.max = () => { if (!A) return; $('in').value = side === 'sell' ? Math.max(0, A.tSHOR - FEE).toFixed(4) : A.tUSD.toFixed(4); draw(); };
+const out = (x, rin, rout) => { const y = x * (1 - BPS / 1e4); return y * rout / (rin + y); };
+function quote() { const x = +$('in').value || 0; if (!D || !x) return { x, y: 0, impact: 0 }; const R = D.reserves; const [rin, rout] = side === 'sell' ? [R.tSHOR, R.tUSD] : [R.tUSD, R.tSHOR];
+  const y = out(x, rin, rout), spot = rout / rin; return { x, y, impact: Math.max(0, 1 - (y / x) / spot) }; }
+function draw() { const a = side === 'sell' ? 'tSHOR' : 'tUSD', b = side === 'sell' ? 'tUSD' : 'tSHOR';
+  $('tokA').innerHTML = `<i style="background:${TOK[a]}"></i>${a}`; $('tokB').innerHTML = `<i style="background:${TOK[b]}"></i>${b}`;
+  $('balA').textContent = A ? 'Balance: ' + n(a === 'tSHOR' ? A.tSHOR : A.tUSD) + ' · max' : ''; $('balB').textContent = A ? 'Balance: ' + n(b === 'tSHOR' ? A.tSHOR : A.tUSD) : '';
+  const q = quote(); $('out').value = q.y ? n(q.y, 6).replace(/,/g, '') : ''; const p = D ? D.price : 0;
+  $('inU').textContent = usd(side === 'sell' ? q.x * p : q.x); $('outU').textContent = usd(side === 'sell' ? q.y : q.y * p);
+  const g = $('go'); if (!W) { g.textContent = 'Create a wallet to swap'; g.disabled = false; g.onclick = () => location.href = '/wallet'; }
+  else { g.onclick = window.swap; const bal = A ? (side === 'sell' ? A.tSHOR - FEE : A.tUSD) : 0; g.disabled = !q.x || q.x > bal; g.textContent = !q.x ? 'Enter an amount' : q.x > bal ? 'Insufficient ' + a : 'Swap'; }
+  $('det').innerHTML = D ? `<div><span>Rate</span><b>1 tSHOR = ${n(p, 6)} tUSD</b></div><div><span>Price impact</span><b style="color:${q.impact > .03 ? '#ff5a4d' : 'var(--tx)'}">${(q.impact * 100).toFixed(2)}%</b></div><div><span>Max slippage</span><b>1%</b></div><div><span>Network fee</span><b>0.001 tSHOR</b></div><div><span>Signature</span><b style="color:var(--ok)">ML-DSA-44 · 2,420 B</b></div>` : '';
+  const lq = +$('lq').value || 0; $('lqU').textContent = '+ ' + n(D ? lq * D.price : 0) + ' tUSD at pool ratio';
+  $('pos').innerHTML = A && D ? `Your position: <b style="color:var(--tx)">${(A.lpShares / A.lpTotal * 100).toFixed(4)}%</b> of the pool ≈ ${n(D.reserves.tSHOR * A.lpShares / A.lpTotal)} tSHOR + ${n(D.reserves.tUSD * A.lpShares / A.lpTotal)} tUSD` : '';
+  $('who').textContent = W ? W.addr.slice(0, 9) + '…' + W.addr.slice(-4) : 'no wallet'; }
+async function send(op) { const m = $('msg'); m.innerHTML = '<span class="mu">signing with ML-DSA-44 in your browser…</span>'; await new Promise((r) => setTimeout(r, 30));
+  const body = { ...op, from: W.addr, dnonce: A.dnonce }; const msg = canon({ amount: body.amount, chain: 'shor-l3-1', dnonce: body.dnonce, fee: FEE, from: body.from, kind: body.kind, minOut: body.minOut, side: body.side || '' });
+  const sig = hex(ml_dsa44.sign(W.sk, new TextEncoder().encode(msg)));
+  m.innerHTML = `<span class="mu">signed · 2,420-byte signature ${sig.slice(0, 16)}… · verifying on the node…</span>`;
+  const r = await (await fetch('/api/dex', { method: 'POST', body: JSON.stringify({ ...body, pub: W.pub, sig }) })).json();
+  m.innerHTML = r.error ? `<span style="color:#ff5a4d">✗ ${r.error}</span>` : `<span class="ok">✓ verified (FIPS 204) and executed: ${n(r.inAmt)} ${r.inSym} → ${n(r.out)} ${r.outSym}</span><br><span class="dim">tx ${r.hash.slice(0, 20)}… lands in the next block</span>`;
+  $('in').value = ''; $('lq').value = ''; await load(); }
+window.swap = () => { const q = quote(); if (!q.x || !W) return; send({ kind: 'swap', side, amount: q.x, minOut: +(q.y * 0.99).toFixed(8) }); };
+window.addLiq = () => { const x = +$('lq').value || 0; if (!x || !W) return; send({ kind: 'add', amount: x, minOut: +(x * D.price * 1.01).toFixed(8) }); };
+window.remLiq = () => { if (!W || !A.lpShares) return; send({ kind: 'remove', amount: A.lpShares, minOut: 0 }); };
+function chart() { const h = D.hist.length > 1 ? D.hist : [[Date.now() - 1, D.price], [Date.now(), D.price]], ys = h.map((v) => v[1]), lo = Math.min(...ys), hi = Math.max(...ys), sp = (hi - lo) || hi * .01;
+  const pts = h.map((v, i) => [i / (h.length - 1) * 600, 200 - ((v[1] - lo) / sp) * 170]); const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+  $('ch').innerHTML = `<defs><linearGradient id="cg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#97fce4" stop-opacity=".35"/><stop offset="1" stop-color="#97fce4" stop-opacity="0"/></linearGradient></defs><path d="${d} L600 220 L0 220Z" fill="url(#cg)"/><path d="${d}" fill="none" stroke="#97fce4" stroke-width="2.5" vector-effect="non-scaling-stroke"/>`; }
+async function load() { D = await (await fetch('/api/dex')).json(); if (W) A = await (await fetch('/api/dex/account/' + W.addr)).json();
+  $('px').textContent = n(D.price, 6) + ' tUSD'; const c = D.change24h * 100; $('chg').innerHTML = `<span style="color:${c >= 0 ? 'var(--ok)' : '#ff5a4d'}">${c >= 0 ? '+' : ''}${c.toFixed(2)}% 24h</span>`;
+  $('st').innerHTML = [['TVL', n(D.tvl, 0) + ' tUSD'], ['24h volume', n(D.volume24h, 2) + ' tUSD'], ['Pool fee', '0.30%'], ['Swaps', D.swaps.length >= 25 ? '25+' : D.swaps.length]].map(([k, v]) => `<div class="card"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
+  $('sw').innerHTML = D.swaps.length ? D.swaps.map((s) => `<div class="row"><span style="color:${s.side === 'buy' ? 'var(--ok)' : s.side === 'sell' ? '#ff5a4d' : 'var(--or2)'}">${s.side.toUpperCase()}</span><span>${n(s.inAmt)} ${s.inSym}</span><span>${n(s.out)} ${s.outSym}</span><span class="dim" style="text-align:right">${s.from.slice(0, 8)}…</span></div>`).join('') : '<div class="small" style="padding:16px 0">No swaps yet. Be the first.</div>';
+  chart(); draw(); }
+$('in').addEventListener('input', draw); $('lq').addEventListener('input', draw);
+load(); setInterval(load, 5000);
+</script></body></html>

@@ -1,0 +1,77 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Settlement · SHOR Chain</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/shor.css">
+<meta name="description" content="Every batch of SHOR Chain blocks is committed to a contract on Elysium. Recompute any batch in your browser and compare it with what Elysium holds.">
+<meta property="og:title" content="SHOR settlement on Elysium"><meta property="og:description" content="Batches of quantum-resistant layer 3 blocks, committed to Elysium. Verify any of them in your browser."><meta property="og:image" content="https://shorchain.org/og.png"><meta name="twitter:card" content="summary_large_image">
+<style>
+.hero{padding:26px 0 8px;max-width:860px}.hero h1{font-size:clamp(40px,5.6vw,76px);line-height:.98;margin-top:14px}.hero p{color:var(--mu);font-size:18px;line-height:1.6;margin-top:18px;max-width:720px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:34px}.kpis .card{padding:18px 20px}.k{font:400 10.5px var(--mono);letter-spacing:.12em;color:var(--fog);text-transform:uppercase}.kpis .v{font:600 32px var(--display);letter-spacing:-.03em;margin-top:6px;font-variant-numeric:tabular-nums}.kpis .s{font:400 11px var(--mono);color:var(--steel);margin-top:4px}
+.state{margin-top:14px;padding:16px 20px;display:flex;gap:14px;align-items:center;font-size:15px;line-height:1.5}.state .tag{flex:none}
+.tag{display:inline-block;font:500 10.5px var(--mono);letter-spacing:.1em;text-transform:uppercase;border-radius:99px;padding:5px 11px;border:1px solid var(--line2);color:var(--fog);white-space:nowrap}.tag.on{background:var(--silver);border-color:var(--silver);color:var(--void)}.tag.wait{color:var(--silver)}
+.two{display:grid;grid-template-columns:1.1fr 1fr;gap:12px;margin-top:12px}.pn{padding:22px 24px}.pn h3{font-size:20px;margin-bottom:12px}
+.q{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid var(--line);font:400 12.5px var(--mono)}.q:last-child{border:0}.q span:first-child{color:var(--fog);white-space:nowrap}.q span:last-child{text-align:right;word-break:break-all}.q a{color:var(--silver)}
+.bar{height:10px;border-radius:99px;background:var(--graphite);overflow:hidden;margin-top:14px}.bar i{display:block;height:100%;background:var(--silver);border-radius:99px;transition:width .6s}
+.hd{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:18px 22px;border-bottom:1px solid var(--line)}.hd h3{font-size:20px}
+.tw{overflow-x:auto}.tw table{min-width:760px}td,th{white-space:nowrap}td.r,th.r{text-align:right}tr.sel td{background:var(--graphite)}
+.sm{padding:7px 14px;font-size:12px}
+.steps{display:grid;gap:0}.step{display:grid;grid-template-columns:30px 1fr;gap:12px;padding:13px 0;border-bottom:1px solid var(--line);font-size:14px;line-height:1.5}.step:last-child{border:0}.step i{font:500 12px var(--mono);font-style:normal;width:24px;height:24px;border-radius:50%;border:1px solid var(--line2);display:flex;align-items:center;justify-content:center;color:var(--fog)}
+.step.ok i{background:var(--silver);border-color:var(--silver);color:var(--void)}.step.no i{background:var(--bad);border-color:var(--bad);color:#fff}.step code{display:block;font-size:11.5px;color:var(--fog);word-break:break-all;margin-top:3px}.step b{font-weight:500}
+.empty{padding:34px;text-align:center;color:var(--mu)}
+@media(max-width:980px){.kpis{grid-template-columns:1fr 1fr}.two{grid-template-columns:1fr}.state{align-items:flex-start;flex-direction:column}}
+</style></head><body>
+<main class="wrap">
+<section class="hero"><span class="kick">settlement · elysium · chain <span id="cid">99901</span></span>
+<h1>Every batch,<br><span class="g">written to Elysium.</span></h1>
+<p>SHOR Chain groups its blocks into batches. For each one it writes two fingerprints to a contract on Elysium: one of the blocks in the batch, one of every account after them. Once a batch is there it cannot be changed, and anyone can recompute it and compare.</p></section>
+<div class="kpis" id="kp"></div>
+<div class="card state" id="state"></div>
+<div class="two">
+ <div class="card pn"><h3>The contract</h3><div id="ct"></div></div>
+ <div class="card pn"><h3>Batch being filled</h3><div id="open"></div><div class="bar"><i id="obar" style="width:0"></i></div>
+  <p style="color:var(--mu);font-size:13.5px;line-height:1.6;margin-top:14px">A batch is sealed when it holds <span id="bb">75</span> blocks. Sealing fixes its two roots. Posting writes them to Elysium in one transaction.</p></div>
+</div>
+<div class="two" style="grid-template-columns:1.5fr 1fr;align-items:start">
+ <div class="card"><div class="hd"><h3>Batches</h3><span class="cap" id="bc"></span></div><div class="tw"><table><thead><tr><th>Batch</th><th>Blocks</th><th>Blocks root</th><th>State root</th><th>Status</th><th class="r"></th></tr></thead><tbody id="rows"></tbody></table></div><div class="empty" id="none" hidden>The first batch is still being filled.</div></div>
+ <div class="card pn" id="vf"><h3>Verify a batch yourself</h3><p style="color:var(--mu);font-size:14px;line-height:1.6">Pick a batch. Your browser downloads its block hashes from this node, rebuilds the SHA3-256 Merkle root, and reads the same batch straight from Elysium's RPC. Nothing is taken on this site's word.</p><div class="steps" id="steps" style="margin-top:10px"></div></div>
+</div>
+</main>
+<script src="/common.js"></script><script type="module">
+import { sha3_256 } from 'https://cdn.jsdelivr.net/npm/@noble/hashes@1.5.0/sha3.js/+esm';
+chrome('/settlement');
+const $ = (i) => document.getElementById(i), n = (x) => (+x || 0).toLocaleString(), hex = (u) => [...u].map((b) => b.toString(16).padStart(2, '0')).join(''), unhex = (h) => new Uint8Array(h.match(/../g).map((x) => parseInt(x, 16)));
+// the same Merkle rule the node uses: pairs hashed together, an odd node carried up unchanged
+const merkle = (hs) => { let lv = hs.map(unhex); while (lv.length > 1) { const nx = []; for (let i = 0; i < lv.length; i += 2) { if (i + 1 < lv.length) { const c = new Uint8Array(64); c.set(lv[i]); c.set(lv[i + 1], 32); nx.push(sha3_256(c)); } else nx.push(lv[i]); } lv = nx; } return hex(lv[0]); };
+let V = null, picked = null;
+const ex = (kind, v) => (V.l2.explorer ? `<a href="${V.l2.explorer}/${kind}/${v}" target="_blank" rel="noopener">${short(v, 10, 8)} ↗</a>` : short(v, 10, 8));
+async function load() { let v; try { v = await (await fetch('/api/settlement?n=40')).json(); } catch { return; } V = v; const s = await (await fetch('/api/stats')).json();
+  $('cid').textContent = v.l2.chainId; $('bb').textContent = v.batchBlocks;
+  $('kp').innerHTML = [['Layer 3 height', n(s.height), 'a block every ' + s.slotMs / 1000 + ' seconds'], ['Settled on Elysium', v.posted ? n(v.settledHeight) : '0', v.posted ? 'last batch ' + ago(v.lastPostedAt) : 'no batch posted yet'], ['Batches posted', n(v.posted), n(v.sealed) + ' sealed in total'], ['Blocks per batch', n(v.batchBlocks), 'about ' + (v.batchBlocks * s.slotMs >= 60000 ? Math.round(v.batchBlocks * s.slotMs / 60000) + ' minutes' : Math.round(v.batchBlocks * s.slotMs / 1000) + ' seconds')]].map(([k, x, t]) => `<div class="card"><div class="k">${k}</div><div class="v">${x}</div><div class="s">${t}</div></div>`).join('');
+  $('state').innerHTML = v.posting ? `<span class="tag on">live</span><span>This node is the sequencer. Each sealed batch is posted to Elysium as soon as it is sealed.</span>`
+    : v.deployed ? `<span class="tag wait">read only</span><span>The contract is deployed and this node reads it, but it does not hold the sequencer key, so it posts nothing itself.</span>`
+    : `<span class="tag wait">sealing</span><span>The settlement contract is not deployed on Elysium yet. Batches are being sealed with their final roots, and none of them is shown as posted until a transaction on Elysium says so.${v.error ? ' (' + v.error + ')' : ''}</span>`;
+  $('ct').innerHTML = [['network', `${v.l2.name} · chain ${v.l2.chainId}`], ['contract', v.contract ? ex('address', v.contract) + ` <a onclick="copy('${v.contract}')" style="cursor:pointer">copy</a>` : 'not deployed yet'], ['sequencer', v.sequencer ? ex('address', v.sequencer) : 'set at deployment'], ['batches on Elysium', v.onchain ? n(v.onchain.count) : '0'], ['holds funds', 'no · it is a record, not a bridge']].map(([k, x]) => `<div class="q"><span>${k}</span><span>${x}</span></div>`).join('');
+  $('open').innerHTML = `<div class="q"><span>starts at block</span><span>${n(v.open.from)}</span></div><div class="q"><span>blocks so far</span><span>${v.open.blocks} of ${v.open.of}</span></div>`; $('obar').style.width = Math.min(100, v.open.blocks / v.open.of * 100) + '%';
+  $('bc').textContent = v.batches.length ? 'newest first' : ''; $('none').hidden = v.batches.length > 0;
+  $('rows').innerHTML = v.batches.map((b) => `<tr class="${picked === b.index ? 'sel' : ''}"><td>#${b.index}</td><td>${n(b.from)} to ${n(b.to)}</td><td><span class="mono-trunc" style="max-width:120px">${b.blocksRoot}</span></td><td><span class="mono-trunc" style="max-width:120px">${b.stateRoot}</span></td>
+    <td>${b.status === 'posted' ? `<span class="tag on">posted</span> ${b.tx ? ex('tx', b.tx) : ''}` : b.status === 'sealed' ? '<span class="tag wait">sealed</span>' : '<span class="tag">' + b.status + '</span>'}</td><td class="r"><button class="btn sm" data-v="${b.index}">verify</button></td></tr>`).join('');
+  document.querySelectorAll('[data-v]').forEach((b) => (b.onclick = () => verify(+b.dataset.v)));
+  if (picked == null && !$('steps').children.length) $('steps').innerHTML = step(0, 'wait', 'Choose a batch in the table.', ''); }
+const step = (i, st, t, code) => `<div class="step ${st}"><i>${st === 'ok' ? '✓' : st === 'no' ? '×' : i}</i><div><b>${t}</b>${code ? `<code>${code}</code>` : ''}</div></div>`;
+async function verify(i) { picked = i; const out = []; const show = () => ($('steps').innerHTML = out.join('')); load();
+  out.push(step(1, 'wait', `Downloading batch #${i} from this node…`, '')); show();
+  let b; try { b = await (await fetch('/api/settlement/batch/' + i)).json(); } catch { b = null; }
+  if (!b || b.error) { out[0] = step(1, 'no', 'This node could not return the batch.', ''); return show(); }
+  if (!b.hashes) { out[0] = step(1, 'no', `Batch #${i} is older than the hash lists this node keeps. Its roots are still on record.`, ''); return show(); }
+  out[0] = step(1, 'ok', `Got ${b.hashes.length} block hashes, blocks ${n(b.from)} to ${n(b.to)}.`, ''); show();
+  const root = merkle(b.hashes), same = root === b.blocksRoot;
+  out.push(step(2, same ? 'ok' : 'no', same ? 'Rebuilt the Merkle root in this browser. It matches what the node sealed.' : 'The rebuilt root does NOT match what the node reports.', root)); show();
+  if (!V.contract) { out.push(step(3, 'wait', 'The contract is not deployed on Elysium yet, so there is nothing on chain to compare with.', '')); return show(); }
+  out.push(step(3, 'wait', 'Reading the batch from Elysium…', V.l2.rpc)); show();
+  try { const r = await (await fetch(V.l2.rpc, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_call', params: [{ to: V.contract, data: '0x0eaa75fe' + BigInt(i).toString(16).padStart(64, '0') }, 'latest'] }) })).json();
+    if (r.error || !r.result || r.result.length < 386) throw new Error(r.error ? r.error.message : 'not on chain');
+    const w = (k) => r.result.slice(2 + k * 64, 66 + k * 64), from = Number(BigInt('0x' + w(0))), to = Number(BigInt('0x' + w(1))), okRoot = w(3) === root, okRange = from === b.from && to === b.to, okState = w(4) === b.stateRoot;
+    out[2] = step(3, okRoot && okRange ? 'ok' : 'no', okRoot && okRange ? `Elysium holds the same blocks root for blocks ${n(from)} to ${n(to)}.` : 'Elysium holds a DIFFERENT root or range for this batch.', w(3));
+    out.push(step(4, okState ? 'ok' : 'no', okState ? 'The state root on Elysium matches the node.' : 'The state root on Elysium differs from the node.', w(4)));
+  } catch (e) { out[2] = step(3, b.status === 'posted' ? 'no' : 'wait', b.status === 'posted' ? 'Could not read this batch from Elysium: ' + e.message : 'This batch is sealed but not on Elysium yet.', ''); }
+  show(); }
+load(); setInterval(load, 4000);
+</script></body></html>
